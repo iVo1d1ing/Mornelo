@@ -10,6 +10,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -18,9 +19,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -50,8 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -65,6 +67,8 @@ import com.mornelo.app.alarm.MorneloStorage
 import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MissionKind
 import com.mornelo.app.bridge.MorneloCoreBridge
+import com.mornelo.app.ui.components.AuroraGlassBackdrop
+import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.ui.theme.LocalMorneloPalette
 import com.mornelo.app.ui.theme.MorneloTheme
 import kotlinx.coroutines.delay
@@ -95,9 +99,10 @@ class AlarmRingingActivity : ComponentActivity() {
         val challenge = MorneloCoreBridge.createMission(alarm.mission, System.currentTimeMillis() xor alarm.id)
 
         setContent {
-            MorneloTheme(darkTheme = true) {
+            MorneloTheme(themeStyle = state.settings.themeStyle) {
                 RingingScreen(
                     label = alarm.label.ifBlank { "Morning sunrise" },
+                    use24Hour = state.settings.use24Hour,
                     challengeKind = challenge.kind,
                     prompt = challenge.prompt,
                     targetCount = challenge.targetCount,
@@ -128,6 +133,7 @@ class AlarmRingingActivity : ComponentActivity() {
 @Composable
 private fun RingingScreen(
     label: String,
+    use24Hour: Boolean,
     challengeKind: MissionKind,
     prompt: String,
     targetCount: Int,
@@ -139,22 +145,33 @@ private fun RingingScreen(
 ) {
     val p = LocalMorneloPalette.current
     val context = LocalContext.current
-    var clockText by remember { mutableStateOf("") }
+    var clockDigits by remember { mutableStateOf("") }
+    var clockPeriod by remember { mutableStateOf("") }
     var input by remember { mutableStateOf("") }
     var wrongHint by remember { mutableStateOf(false) }
     var shakes by remember { mutableIntStateOf(0) }
 
-    val pulse by rememberInfiniteTransition(label = "haloPulse").animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
-        label = "pulseScale"
+    val transition = rememberInfiniteTransition(label = "haloPulse")
+    val outerPulse by transition.animateFloat(
+        initialValue = 0.90f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "outerHalo"
+    )
+    val innerPulse by transition.animateFloat(
+        initialValue = 0.95f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "innerHalo"
     )
 
-    LaunchedEffect(Unit) {
-        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+    LaunchedEffect(use24Hour) {
+        val digitFmt = SimpleDateFormat(if (use24Hour) "HH:mm" else "h:mm", Locale.getDefault())
+        val periodFmt = SimpleDateFormat("a", Locale.getDefault())
         while (true) {
-            clockText = fmt.format(Date())
+            val now = Date()
+            clockDigits = digitFmt.format(now)
+            clockPeriod = if (use24Hour) "" else periodFmt.format(now).uppercase(Locale.getDefault())
             delay(1000L)
         }
     }
@@ -186,20 +203,15 @@ private fun RingingScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF281E32), Color(0xFF141420), Color(0xFF11111B))
-                )
-            )
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 28.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraGlassBackdrop()
+
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -217,44 +229,71 @@ private fun RingingScreen(
                     color = p.textPrimary
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = clockText,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 68.sp),
-                    color = p.textPrimary
-                )
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = clockDigits,
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 68.sp),
+                        color = p.textPrimary
+                    )
+                    if (clockPeriod.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = clockPeriod,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = p.peach,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                    }
+                }
             }
 
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
-                        .size(210.dp)
-                        .scale(pulse)
+                        .size(236.dp)
+                        .scale(outerPulse)
                         .clip(CircleShape)
-                        .background(p.peach.copy(alpha = 0.16f))
+                        .background(p.lavender.copy(alpha = 0.14f))
+                        .border(1.dp, p.glassBorderTop.copy(alpha = 0.25f), CircleShape)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(192.dp)
+                        .scale(innerPulse)
+                        .clip(CircleShape)
+                        .background(p.peach.copy(alpha = 0.18f))
                 )
                 Image(
                     painter = painterResource(id = R.drawable.mornelo_mascot),
                     contentDescription = "Mornelo mascot",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(152.dp)
+                        .size(148.dp)
                         .clip(RoundedCornerShape(42.dp))
-                        .border(3.dp, p.peach.copy(alpha = 0.65f), RoundedCornerShape(42.dp))
+                        .border(2.5.dp, p.glassBorderTop.copy(alpha = 0.75f), RoundedCornerShape(42.dp))
                 )
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(p.glassSurface)
+                    .border(1.dp, p.glassBorderTop.copy(alpha = 0.45f), RoundedCornerShape(30.dp))
+                    .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val btnIx = remember { MutableInteractionSource() }
                 when (challengeKind) {
                     MissionKind.NONE -> {
                         Button(
                             onClick = onDismiss,
+                            interactionSource = btnIx,
                             shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach),
-                            modifier = Modifier.fillMaxWidth().height(58.dp)
+                            modifier = Modifier.fillMaxWidth().height(56.dp).iosPressScale(btnIx, 0.95f)
                         ) {
                             Text("Wake up", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         }
@@ -296,7 +335,7 @@ private fun RingingScreen(
                             shape = RoundedCornerShape(20.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = p.peach,
-                                unfocusedBorderColor = p.cardBorder,
+                                unfocusedBorderColor = p.glassBorderTop.copy(alpha = 0.25f),
                                 focusedTextColor = p.textPrimary,
                                 unfocusedTextColor = p.textPrimary,
                                 cursorColor = p.peach
@@ -314,9 +353,10 @@ private fun RingingScreen(
                             onClick = {
                                 if (onValidate(input)) onDismiss() else wrongHint = true
                             },
+                            interactionSource = btnIx,
                             shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach),
-                            modifier = Modifier.fillMaxWidth().height(54.dp)
+                            modifier = Modifier.fillMaxWidth().height(54.dp).iosPressScale(btnIx, 0.95f)
                         ) {
                             Text("Check & wake up", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }

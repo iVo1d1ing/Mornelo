@@ -3,6 +3,7 @@ package com.mornelo.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,20 +47,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MissionKind
 import com.mornelo.app.bridge.SoundPreset
+import com.mornelo.app.bridge.from12Hour
+import com.mornelo.app.bridge.to12Hour
 import com.mornelo.app.ui.components.DayPickerRow
+import com.mornelo.app.ui.components.GlassSegmentedAmPm
 import com.mornelo.app.ui.components.MorneloPillToggle
+import com.mornelo.app.ui.components.RollingTimeText
+import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.ui.theme.LocalMorneloPalette
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AlarmEditorSheet(
     initial: Alarm,
+    initialUse24Hour: Boolean,
     onDismiss: () -> Unit,
     onPreviewSound: (SoundPreset) -> Unit,
     onSave: (Alarm) -> Unit,
@@ -69,8 +76,9 @@ fun AlarmEditorSheet(
     val p = LocalMorneloPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var hour by remember { mutableIntStateOf(initial.hour) }
+    var hour24 by remember { mutableIntStateOf(initial.hour) }
     var minute by remember { mutableIntStateOf(initial.minute) }
+    var use24Hour by remember { mutableStateOf(initialUse24Hour) }
     var label by remember { mutableStateOf(initial.label) }
     var repeatDays by remember { mutableIntStateOf(initial.repeatDays) }
     var sound by remember { mutableStateOf(initial.sound) }
@@ -79,11 +87,13 @@ fun AlarmEditorSheet(
     var vibrate by remember { mutableStateOf(initial.vibrate) }
     var mission by remember { mutableStateOf(initial.mission) }
 
+    val (hour12, isPm) = to12Hour(hour24)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = p.backgroundElevated,
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
     ) {
         Column(
             modifier = Modifier
@@ -103,64 +113,110 @@ fun AlarmEditorSheet(
                     style = MaterialTheme.typography.titleLarge,
                     color = p.textPrimary
                 )
-                if (onDelete != null && initial.id != 0L) {
-                    IconButton(onClick = { onDelete(initial.id) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Delete alarm",
-                            tint = p.rose
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SelectPill(
+                        text = if (use24Hour) "24h" else "AM/PM",
+                        selected = true,
+                        onClick = { use24Hour = !use24Hour }
+                    )
+                    if (onDelete != null && initial.id != 0L) {
+                        IconButton(onClick = { onDelete(initial.id) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Delete alarm",
+                                tint = p.rose
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Liquid-glass time card with rolling digits + AM/PM segmented toggle
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Brush.verticalGradient(listOf(p.heroStart, p.glassSurface)))
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(listOf(p.glassBorderTop, p.glassBorderBottom)),
+                        RoundedCornerShape(30.dp)
+                    )
+                    .padding(vertical = 20.dp, horizontal = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        TimeStepperUnit(
+                            value = if (use24Hour) "%02d".format(hour24) else "%d".format(hour12),
+                            label = "HOUR",
+                            onMinus = {
+                                hour24 = if (use24Hour) {
+                                    (hour24 + 23) % 24
+                                } else {
+                                    val prev12 = if (hour12 == 1) 12 else hour12 - 1
+                                    from12Hour(prev12, isPm)
+                                }
+                            },
+                            onPlus = {
+                                hour24 = if (use24Hour) {
+                                    (hour24 + 1) % 24
+                                } else {
+                                    val next12 = if (hour12 == 12) 1 else hour12 + 1
+                                    from12Hour(next12, isPm)
+                                }
+                            }
+                        )
+                        Text(
+                            text = ":",
+                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp),
+                            color = p.peach,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                        TimeStepperUnit(
+                            value = "%02d".format(minute),
+                            label = "MIN",
+                            onMinus = { minute = (minute + 59) % 60 },
+                            onPlus = { minute = (minute + 1) % 60 }
+                        )
+                    }
+
+                    if (!use24Hour) {
+                        GlassSegmentedAmPm(
+                            isPm = isPm,
+                            onChange = { nextIsPm -> hour24 = from12Hour(hour12, nextIsPm) }
                         )
                     }
                 }
             }
 
-            // Sleek time stepper card
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(p.card)
-                    .border(1.dp, p.cardBorder, RoundedCornerShape(28.dp))
-                    .padding(vertical = 18.dp, horizontal = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    TimeStepperUnit(
-                        value = "%02d".format(hour),
-                        label = "HOUR",
-                        onMinus = { hour = (hour + 23) % 24 },
-                        onPlus = { hour = (hour + 1) % 24 }
-                    )
-                    Text(
-                        text = ":",
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp),
-                        color = p.peach,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                    TimeStepperUnit(
-                        value = "%02d".format(minute),
-                        label = "MIN",
-                        onMinus = { minute = (minute + 59) % 60 },
-                        onPlus = { minute = (minute + 1) % 60 }
-                    )
-                }
+            // Quick time pills (respect AM/PM vs 24h)
+            val presets = if (use24Hour) {
+                listOf(Triple(6, 30, "06:30"), Triple(7, 0, "07:00"), Triple(7, 30, "07:30"), Triple(8, 0, "08:00"))
+            } else {
+                listOf(
+                    Triple(6, 30, "6:30 AM"),
+                    Triple(7, 0, "7:00 AM"),
+                    Triple(7, 30, "7:30 AM"),
+                    Triple(21, 0, "9:00 PM")
+                )
             }
-
-            // Quick time pills
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(6 to 30, 7 to 0, 7 to 30, 8 to 0).forEach { (h, m) ->
-                    val active = hour == h && minute == m
+                presets.forEach { (h, m, text) ->
                     SelectPill(
-                        text = "%02d:%02d".format(h, m),
-                        selected = active,
+                        text = text,
+                        selected = hour24 == h && minute == m,
                         onClick = {
-                            hour = h
+                            hour24 = h
                             minute = m
                         }
                     )
@@ -176,7 +232,7 @@ fun AlarmEditorSheet(
                 shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = p.peach,
-                    unfocusedBorderColor = p.cardBorder,
+                    unfocusedBorderColor = p.glassBorderTop.copy(alpha = 0.25f),
                     focusedTextColor = p.textPrimary,
                     unfocusedTextColor = p.textPrimary,
                     focusedLabelColor = p.peach,
@@ -186,7 +242,6 @@ fun AlarmEditorSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Repeat days
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Repeat", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                 DayPickerRow(mask = repeatDays, onMaskChange = { repeatDays = it })
@@ -198,7 +253,6 @@ fun AlarmEditorSheet(
                 }
             }
 
-            // Sound picker with live preview
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Wake-up sound", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                 FlowRow(
@@ -207,12 +261,18 @@ fun AlarmEditorSheet(
                 ) {
                     SoundPreset.entries.forEach { preset ->
                         val selected = preset == sound
+                        val interaction = remember { MutableInteractionSource() }
                         Row(
                             modifier = Modifier
+                                .iosPressScale(interaction, 0.94f)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(if (selected) p.peachSoft else p.pill)
-                                .border(1.dp, if (selected) p.peach else p.cardBorder, RoundedCornerShape(999.dp))
-                                .clickable {
+                                .border(
+                                    1.dp,
+                                    if (selected) p.peach else p.glassBorderTop.copy(alpha = 0.25f),
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .clickable(interactionSource = interaction, indication = null) {
                                     sound = preset
                                     onPreviewSound(preset)
                                 }
@@ -237,7 +297,6 @@ fun AlarmEditorSheet(
                 }
             }
 
-            // Gentle fade-in slider
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -263,7 +322,6 @@ fun AlarmEditorSheet(
                 )
             }
 
-            // Mission picker
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Wake-up mission", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                 FlowRow(
@@ -280,13 +338,15 @@ fun AlarmEditorSheet(
                 }
             }
 
-            // Snooze + Vibrate
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text("Snooze", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                     listOf(5, 10, 15).forEach { mins ->
                         SelectPill("${mins}m", snoozeMinutes == mins) { snoozeMinutes = mins }
@@ -295,7 +355,7 @@ fun AlarmEditorSheet(
                 MorneloPillToggle(checked = vibrate, onCheckedChange = { vibrate = it })
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -307,12 +367,13 @@ fun AlarmEditorSheet(
                 ) {
                     Text("Cancel", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
                 }
+                val saveInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = {
                         onSave(
                             initial.copy(
                                 label = label.trim(),
-                                hour = hour,
+                                hour = hour24,
                                 minute = minute,
                                 enabled = true,
                                 repeatDays = repeatDays,
@@ -324,7 +385,8 @@ fun AlarmEditorSheet(
                             )
                         )
                     },
-                    modifier = Modifier.weight(2f).height(52.dp),
+                    interactionSource = saveInteraction,
+                    modifier = Modifier.weight(2f).height(52.dp).iosPressScale(saveInteraction, 0.96f),
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = p.peach,
@@ -346,6 +408,9 @@ private fun TimeStepperUnit(
     onPlus: () -> Unit
 ) {
     val p = LocalMorneloPalette.current
+    val minusIx = remember { MutableInteractionSource() }
+    val plusIx = remember { MutableInteractionSource() }
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -354,24 +419,28 @@ private fun TimeStepperUnit(
             Box(
                 modifier = Modifier
                     .size(34.dp)
+                    .iosPressScale(minusIx, 0.88f)
                     .clip(CircleShape)
                     .background(p.pill)
-                    .clickable(onClick = onMinus),
+                    .border(1.dp, p.glassBorderTop.copy(alpha = 0.35f), CircleShape)
+                    .clickable(interactionSource = minusIx, indication = null, onClick = onMinus),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.Remove, contentDescription = "Decrease $label", tint = p.textSecondary, modifier = Modifier.size(18.dp))
             }
-            Text(
+            RollingTimeText(
                 text = value,
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 46.sp),
+                fontSize = 44.sp,
                 color = p.textPrimary
             )
             Box(
                 modifier = Modifier
                     .size(34.dp)
+                    .iosPressScale(plusIx, 0.88f)
                     .clip(CircleShape)
                     .background(p.pill)
-                    .clickable(onClick = onPlus),
+                    .border(1.dp, p.glassBorderTop.copy(alpha = 0.35f), CircleShape)
+                    .clickable(interactionSource = plusIx, indication = null, onClick = onPlus),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Increase $label", tint = p.textSecondary, modifier = Modifier.size(18.dp))
@@ -389,12 +458,18 @@ private fun SelectPill(
     onClick: () -> Unit
 ) {
     val p = LocalMorneloPalette.current
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            .iosPressScale(interaction, 0.93f)
             .clip(RoundedCornerShape(999.dp))
             .background(if (selected) p.peachSoft else p.pill)
-            .border(1.dp, if (selected) p.peach else p.cardBorder, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
+            .border(
+                1.dp,
+                if (selected) p.peach else p.glassBorderTop.copy(alpha = 0.25f),
+                RoundedCornerShape(999.dp)
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 8.dp)
     ) {
         Text(

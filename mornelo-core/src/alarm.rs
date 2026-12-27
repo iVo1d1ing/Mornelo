@@ -151,9 +151,48 @@ impl Alarm {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeStyle {
+    #[default]
+    LiquidGlass,
+    SunsetGlass,
+    AuroraMint,
+    FrostLight,
+}
+
+impl ThemeStyle {
+    pub fn is_dark(self) -> bool {
+        !matches!(self, ThemeStyle::FrostLight)
+    }
+}
+
+/// Converts a 24-hour value (0..=23) into (hour_12 in 1..=12, is_pm).
+pub fn to_12h(hour24: u8) -> (u8, bool) {
+    let h = hour24 % 24;
+    let is_pm = h >= 12;
+    let hour12 = match h % 12 {
+        0 => 12,
+        v => v,
+    };
+    (hour12, is_pm)
+}
+
+/// Converts a 12-hour value (1..=12) + `is_pm` flag back into 24-hour (0..=23).
+pub fn from_12h(hour12: u8, is_pm: bool) -> u8 {
+    let normalized = hour12.clamp(1, 12) % 12;
+    if is_pm {
+        normalized + 12
+    } else {
+        normalized
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppSettings {
     pub dark_theme: bool,
+    #[serde(default)]
+    pub theme_style: ThemeStyle,
     pub use_24_hour: bool,
     pub default_snooze_minutes: u8,
     pub default_fade_in_seconds: u16,
@@ -163,9 +202,33 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             dark_theme: true,
+            theme_style: ThemeStyle::LiquidGlass,
             use_24_hour: false,
             default_snooze_minutes: 5,
             default_fade_in_seconds: 30,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_12h_and_24h_round_trip() {
+        for h24 in 0..=23_u8 {
+            let (h12, pm) = to_12h(h24);
+            assert!((1..=12).contains(&h12));
+            assert_eq!(from_12h(h12, pm), h24);
+        }
+        assert_eq!(from_12h(12, false), 0);
+        assert_eq!(from_12h(12, true), 12);
+    }
+
+    #[test]
+    fn legacy_settings_json_defaults_theme_style() {
+        let legacy = r#"{"dark_theme":true,"use_24_hour":false,"default_snooze_minutes":5,"default_fade_in_seconds":30}"#;
+        let parsed: AppSettings = serde_json::from_str(legacy).unwrap();
+        assert_eq!(parsed.theme_style, ThemeStyle::LiquidGlass);
     }
 }

@@ -40,10 +40,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: mornelo-core
-      - uses: android-actions/setup-android@v3
-      - name: Install NDK & cargo-ndk
+      - name: Install Android SDK packages, NDK & cargo-ndk
         run: |
-          sdkmanager "ndk;28.2.13676358"
+          SDK_MANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -name sdkmanager | sort -V | tail -n1)"
+          yes | "$SDK_MANAGER" --licenses > /dev/null || true
+          "$SDK_MANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
           cargo install cargo-ndk --locked
       - name: Build Rust libraries for Android
         working-directory: mornelo-core

@@ -112,7 +112,7 @@ fun StatsScreen(
                                     .background(if (dot.completed) p.peach else p.pill)
                                     .border(
                                         1.dp,
-                                        if (dot.completed) p.peach else p.cardBorder,
+                                        if (dot.completed) p.peach else p.glassBorderTop.copy(alpha = 0.25f),
                                         CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
@@ -162,8 +162,8 @@ private fun StatPillCard(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
-            .background(p.card)
-            .border(1.dp, p.cardBorder, RoundedCornerShape(24.dp))
+            .background(p.glassSurface)
+            .border(1.dp, p.glassBorderTop.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
             .padding(vertical = 18.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

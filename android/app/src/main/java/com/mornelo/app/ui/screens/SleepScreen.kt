@@ -142,7 +142,7 @@ fun SleepScreen(
                                     .background(if (selected) p.lavender.copy(alpha = 0.2f) else p.pill)
                                     .border(
                                         1.dp,
-                                        if (selected) p.lavender else p.cardBorder,
+                                        if (selected) p.lavender else p.glassBorderTop.copy(alpha = 0.25f),
                                         RoundedCornerShape(999.dp)
                                     )
                                     .clickable {

@@ -9,8 +9,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -22,7 +31,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,9 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -45,8 +50,10 @@ import com.mornelo.app.alarm.SoundPlayer
 import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MorneloCoreBridge
 import com.mornelo.app.bridge.SoundPreset
+import com.mornelo.app.ui.components.AuroraGlassBackdrop
 import com.mornelo.app.ui.components.FloatingPillNav
 import com.mornelo.app.ui.components.MorneloTab
+import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.ui.screens.AlarmEditorSheet
 import com.mornelo.app.ui.screens.HomeScreen
 import com.mornelo.app.ui.screens.SettingsScreen
@@ -98,73 +105,88 @@ class MainActivity : ComponentActivity() {
                 MorneloCoreBridge.recent7Days(state, nowMs)
             }
 
-            MorneloTheme(darkTheme = state.settings.darkTheme) {
+            MorneloTheme(themeStyle = state.settings.themeStyle) {
                 val p = LocalMorneloPalette.current
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(p.background)
-                ) {
-                    AmbientBackdropGlow(topGlow = p.glowTop, sideGlow = p.glowSide)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AuroraGlassBackdrop()
 
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .statusBarsPadding()
                     ) {
-                        when (selectedTab) {
-                            MorneloTab.ALARMS -> HomeScreen(
-                                state = state,
-                                nextAlarm = nextAlarm,
-                                onToggleAlarm = { id, enabled ->
-                                    state = MorneloStorage.toggleAlarm(this@MainActivity, state, id, enabled)
-                                    nowMs = System.currentTimeMillis()
-                                },
-                                onEditAlarm = { alarm -> editingAlarm = alarm },
-                                onCreateAlarm = {
-                                    editingAlarm = Alarm(
-                                        id = 0L,
-                                        snoozeMinutes = state.settings.defaultSnoozeMinutes,
-                                        fadeInSeconds = state.settings.defaultFadeInSeconds
-                                    )
-                                }
-                            )
-
-                            MorneloTab.SLEEP -> SleepScreen(
-                                activeSound = ambientSound,
-                                onStartSound = { preset ->
-                                    ambientSound = preset
-                                    soundPlayer.playLooping(preset, fadeInSeconds = 2, alarmStream = false)
-                                },
-                                onStopSound = {
-                                    ambientSound = null
-                                    soundPlayer.stop()
-                                }
-                            )
-
-                            MorneloTab.RHYTHM -> StatsScreen(
-                                streak = state.streak,
-                                recentDays = recentDays
-                            )
-
-                            MorneloTab.SETTINGS -> SettingsScreen(
-                                settings = state.settings,
-                                onUpdateSettings = { next ->
-                                    state = state.copy(settings = next)
-                                    MorneloStorage.save(this@MainActivity, state)
-                                },
-                                onTestAlarm = {
-                                    val testIntent = Intent(this@MainActivity, AlarmRingingService::class.java).apply {
-                                        putExtra(AlarmScheduler.EXTRA_ALARM_ID, -1L)
-                                        putExtra(AlarmScheduler.EXTRA_SNOOZE_REMAINING, 2)
-                                        putExtra(AlarmScheduler.EXTRA_IS_TEST, true)
+                        AnimatedContent(
+                            targetState = selectedTab,
+                            transitionSpec = {
+                                val forward = targetState.ordinal >= initialState.ordinal
+                                val enter = fadeIn(tween(220)) +
+                                    scaleIn(initialScale = 0.97f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                                    slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { w ->
+                                        if (forward) w / 16 else -w / 16
                                     }
-                                    ContextCompat.startForegroundService(this@MainActivity, testIntent)
-                                }
-                            )
+                                val exit = fadeOut(tween(150)) +
+                                    slideOutHorizontally(tween(180)) { w ->
+                                        if (forward) -w / 18 else w / 18
+                                    }
+                                enter togetherWith exit
+                            },
+                            label = "tabTransition"
+                        ) { tab ->
+                            when (tab) {
+                                MorneloTab.ALARMS -> HomeScreen(
+                                    state = state,
+                                    nextAlarm = nextAlarm,
+                                    onToggleAlarm = { id, enabled ->
+                                        state = MorneloStorage.toggleAlarm(this@MainActivity, state, id, enabled)
+                                        nowMs = System.currentTimeMillis()
+                                    },
+                                    onEditAlarm = { alarm -> editingAlarm = alarm },
+                                    onCreateAlarm = {
+                                        editingAlarm = Alarm(
+                                            id = 0L,
+                                            snoozeMinutes = state.settings.defaultSnoozeMinutes,
+                                            fadeInSeconds = state.settings.defaultFadeInSeconds
+                                        )
+                                    }
+                                )
+
+                                MorneloTab.SLEEP -> SleepScreen(
+                                    activeSound = ambientSound,
+                                    onStartSound = { preset ->
+                                        ambientSound = preset
+                                        soundPlayer.playLooping(preset, fadeInSeconds = 2, alarmStream = false)
+                                    },
+                                    onStopSound = {
+                                        ambientSound = null
+                                        soundPlayer.stop()
+                                    }
+                                )
+
+                                MorneloTab.RHYTHM -> StatsScreen(
+                                    streak = state.streak,
+                                    recentDays = recentDays
+                                )
+
+                                MorneloTab.SETTINGS -> SettingsScreen(
+                                    settings = state.settings,
+                                    onUpdateSettings = { next ->
+                                        state = state.copy(settings = next)
+                                        MorneloStorage.save(this@MainActivity, state)
+                                    },
+                                    onTestAlarm = {
+                                        val testIntent = Intent(this@MainActivity, AlarmRingingService::class.java).apply {
+                                            putExtra(AlarmScheduler.EXTRA_ALARM_ID, -1L)
+                                            putExtra(AlarmScheduler.EXTRA_SNOOZE_REMAINING, 2)
+                                            putExtra(AlarmScheduler.EXTRA_IS_TEST, true)
+                                        }
+                                        ContextCompat.startForegroundService(this@MainActivity, testIntent)
+                                    }
+                                )
+                            }
                         }
 
                         if (selectedTab == MorneloTab.ALARMS) {
+                            val fabIx = remember { MutableInteractionSource() }
                             ExtendedFloatingActionButton(
                                 onClick = {
                                     editingAlarm = Alarm(
@@ -173,6 +195,7 @@ class MainActivity : ComponentActivity() {
                                         fadeInSeconds = state.settings.defaultFadeInSeconds
                                     )
                                 },
+                                interactionSource = fabIx,
                                 shape = RoundedCornerShape(999.dp),
                                 containerColor = p.peach,
                                 contentColor = p.onPeach,
@@ -182,6 +205,7 @@ class MainActivity : ComponentActivity() {
                                     .align(Alignment.BottomEnd)
                                     .navigationBarsPadding()
                                     .padding(end = 22.dp, bottom = 92.dp)
+                                    .iosPressScale(fabIx, 0.92f)
                             )
                         }
 
@@ -198,6 +222,7 @@ class MainActivity : ComponentActivity() {
                     editingAlarm?.let { target ->
                         AlarmEditorSheet(
                             initial = target,
+                            initialUse24Hour = state.settings.use24Hour,
                             onDismiss = {
                                 soundPlayer.stop()
                                 editingAlarm = null
@@ -222,25 +247,5 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AmbientBackdropGlow(topGlow: Color, sideGlow: Color) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(topGlow, Color.Transparent),
-                center = Offset(size.width * 0.85f, size.height * 0.08f),
-                radius = size.width * 0.85f
-            )
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(sideGlow, Color.Transparent),
-                center = Offset(size.width * 0.1f, size.height * 0.36f),
-                radius = size.width * 0.7f
-            )
-        )
     }
 }

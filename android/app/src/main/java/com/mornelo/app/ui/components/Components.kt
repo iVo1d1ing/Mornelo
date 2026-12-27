@@ -1,22 +1,39 @@
 package com.mornelo.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -34,16 +51,18 @@ import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +70,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mornelo.app.R
@@ -58,6 +78,9 @@ import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MissionKind
 import com.mornelo.app.bridge.NextAlarmInfo
 import com.mornelo.app.ui.theme.LocalMorneloPalette
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 enum class MorneloTab(val label: String, val icon: ImageVector) {
     ALARMS("Alarms", Icons.Rounded.Alarm),
@@ -66,24 +89,132 @@ enum class MorneloTab(val label: String, val icon: ImageVector) {
     SETTINGS("Settings", Icons.Rounded.Tune)
 }
 
+/**
+ * Tactile iOS-style spring squish press animation for cards, pills, and controls.
+ */
+fun Modifier.iosPressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.96f
+): Modifier = composed {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "iosPressScale"
+    )
+    this.scale(scale)
+}
+
+/**
+ * Living animated aurora background so translucent liquid-glass cards visibly float over light.
+ */
+@Composable
+fun AuroraGlassBackdrop(modifier: Modifier = Modifier) {
+    val p = LocalMorneloPalette.current
+    val transition = rememberInfiniteTransition(label = "auroraDrift")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 16000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "auroraPhase"
+    )
+
+    Canvas(modifier = modifier.fillMaxSize().background(p.background)) {
+        val w = size.width
+        val h = size.height
+        val c1 = Offset(w * (0.78f + 0.14f * cos(phase)), h * (0.12f + 0.08f * sin(phase)))
+        val c2 = Offset(w * (0.16f + 0.12f * sin(phase * 0.8f)), h * (0.38f + 0.10f * cos(phase * 0.9f)))
+        val c3 = Offset(w * (0.68f + 0.16f * cos(phase * 0.7f + 1.4f)), h * (0.78f + 0.08f * sin(phase * 0.8f + 1f)))
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(p.orbOne, Color.Transparent),
+                center = c1,
+                radius = w * 0.82f
+            )
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(p.orbTwo, Color.Transparent),
+                center = c2,
+                radius = w * 0.78f
+            )
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(p.orbThree, Color.Transparent),
+                center = c3,
+                radius = w * 0.72f
+            )
+        )
+    }
+}
+
+/**
+ * Multi-layered iOS liquid-glass card with translucent fill, top specular sheen, and gradient edge.
+ */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Int = 26,
+    cornerRadius: Int = 28,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalMorneloPalette.current
     val shape = RoundedCornerShape(cornerRadius.dp)
-    Surface(
+    val interaction = remember { MutableInteractionSource() }
+    val borderBrush = Brush.linearGradient(
+        colors = listOf(p.glassBorderTop, p.glassBorderTop.copy(alpha = 0.16f), p.glassBorderBottom)
+    )
+    val surfaceBrush = Brush.verticalGradient(
+        colors = listOf(
+            p.glassSurface.copy(alpha = (p.glassSurface.alpha + 0.08f).coerceAtMost(0.95f)),
+            p.glassSurface
+        )
+    )
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier),
-        shape = shape,
-        color = p.card,
-        border = BorderStroke(1.dp, p.cardBorder),
-        shadowElevation = if (p.isDark) 0.dp else 4.dp
+            .then(if (onClick != null) Modifier.iosPressScale(interaction) else Modifier)
+            .shadow(
+                elevation = if (p.isDark) 10.dp else 14.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = if (p.isDark) 0.35f else 0.10f),
+                spotColor = p.peach.copy(alpha = if (p.isDark) 0.10f else 0.14f)
+            )
+            .clip(shape)
+            .background(surfaceBrush)
+            .border(width = 1.dp, brush = borderBrush, shape = shape)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
     ) {
+        // Delicate top specular highlight strip (gives crisp iOS glass refraction feel)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(p.glassSheenTop, Color.Transparent)
+                    )
+                )
+        )
         Column(modifier = Modifier.padding(18.dp), content = content)
     }
 }
@@ -97,26 +228,55 @@ fun NextAlarmHeroCard(
     onClick: () -> Unit
 ) {
     val p = LocalMorneloPalette.current
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(34.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val transition = rememberInfiniteTransition(label = "heroFloat")
+    val bob by transition.animateFloat(
+        initialValue = -3.5f,
+        targetValue = 3.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "mascotBob"
+    )
+    val haloScale by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "heroHalo"
+    )
+    val borderBrush = Brush.linearGradient(
+        colors = listOf(p.glassBorderTop, p.peach.copy(alpha = 0.40f), p.lavender.copy(alpha = 0.35f))
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = if (p.isDark) {
-                        listOf(Color(0xFF282034), Color(0xFF1E1B2B), Color(0xFF1A1E2F))
-                    } else {
-                        listOf(Color(0xFFFFEAE0), Color(0xFFFFF2EA), Color(0xFFF1ECFF))
-                    }
-                )
+            .iosPressScale(interaction, pressedScale = 0.97f)
+            .shadow(
+                elevation = if (p.isDark) 16.dp else 18.dp,
+                shape = shape,
+                ambientColor = p.peach.copy(alpha = 0.25f),
+                spotColor = p.lavender.copy(alpha = 0.25f)
             )
-            .border(1.dp, p.cardBorder.copy(alpha = 0.85f), shape)
-            .clickable(onClick = onClick)
-            .padding(22.dp)
+            .clip(shape)
+            .background(Brush.linearGradient(colors = listOf(p.heroStart, p.heroEnd)))
+            .border(1.2.dp, borderBrush, shape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .background(Brush.verticalGradient(listOf(p.glassSheenTop, Color.Transparent)))
+        )
+
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(22.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -129,6 +289,7 @@ fun NextAlarmHeroCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .background(p.peachSoft)
+                            .border(1.dp, p.peach.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -142,7 +303,8 @@ fun NextAlarmHeroCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(p.butter.copy(alpha = 0.16f))
+                                .background(p.butter.copy(alpha = 0.18f))
+                                .border(1.dp, p.butter.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
                                 .padding(horizontal = 9.dp, vertical = 4.dp)
                         ) {
                             Text(
@@ -160,9 +322,9 @@ fun NextAlarmHeroCard(
                 if (nextAlarm != null && alarm != null) {
                     val (digits, period) = alarm.displayTime(use24Hour)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
+                        RollingTimeText(
                             text = digits,
-                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 46.sp),
+                            fontSize = 46.sp,
                             color = p.textPrimary
                         )
                         if (period.isNotEmpty()) {
@@ -171,6 +333,7 @@ fun NextAlarmHeroCard(
                                 text = period,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = p.peach,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
                         }
@@ -199,15 +362,122 @@ fun NextAlarmHeroCard(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Image(
-                painter = painterResource(id = R.drawable.mornelo_mascot),
-                contentDescription = "Mornelo mascot",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(86.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(2.dp, p.peach.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .scale(haloScale)
+                        .clip(CircleShape)
+                        .background(p.peach.copy(alpha = 0.18f))
+                )
+                Image(
+                    painter = painterResource(id = R.drawable.mornelo_mascot),
+                    contentDescription = "Mornelo mascot",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .offset(y = bob.dp)
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .border(1.8.dp, p.glassBorderTop.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Smooth iOS-wheel-style rolling text transition for changing digits and AM/PM labels.
+ */
+@Composable
+fun RollingTimeText(
+    text: String,
+    fontSize: TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    AnimatedContent(
+        targetState = text,
+        transitionSpec = {
+            val upward = targetState >= initialState
+            val enter = slideInVertically(
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+            ) { h -> if (upward) h / 2 else -h / 2 } + fadeIn(tween(140))
+            val exit = slideOutVertically(
+                animationSpec = tween(150)
+            ) { h -> if (upward) -h / 2 else h / 2 } + fadeOut(tween(120))
+            (enter togetherWith exit).using(SizeTransform(clip = false))
+        },
+        modifier = modifier,
+        label = "rollingTime"
+    ) { value ->
+        Text(
+            text = value,
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = fontSize),
+            color = color
+        )
+    }
+}
+
+/**
+ * Sleek iOS-style glass segmented AM / PM control with animated sliding highlight pill.
+ */
+@Composable
+fun GlassSegmentedAmPm(
+    isPm: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalMorneloPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    val thumbOffset by animateDpAsState(
+        targetValue = if (isPm) 50.dp else 4.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "ampmOffset"
+    )
+
+    Box(
+        modifier = modifier
+            .size(width = 100.dp, height = 42.dp)
+            .clip(shape)
+            .background(p.pill)
+            .border(1.dp, p.glassBorderTop.copy(alpha = 0.45f), shape),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(width = 46.dp, height = 34.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(p.peach)
+        )
+        Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            listOf(false to "AM", true to "PM").forEach { (pmValue, label) ->
+                val active = isPm == pmValue
+                val textColor by animateColorAsState(
+                    targetValue = if (active) p.onPeach else p.textSecondary,
+                    label = "ampmText"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onChange(pmValue) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor
+                    )
+                }
+            }
         }
     }
 }
@@ -226,15 +496,15 @@ fun AlarmCard(
         label = "alarmAlpha"
     )
     val scale by animateFloatAsState(
-        targetValue = if (alarm.enabled) 1f else 0.99f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (alarm.enabled) 1f else 0.985f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
         label = "alarmScale"
     )
     val (digits, period) = alarm.displayTime(use24Hour)
 
     GlassCard(
         modifier = Modifier.scale(scale),
-        cornerRadius = 26,
+        cornerRadius = 28,
         onClick = onClick
     ) {
         Row(
@@ -257,7 +527,7 @@ fun AlarmCard(
                         Text(
                             text = period,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             color = if (alarm.enabled) p.peach else p.textMuted,
                             modifier = Modifier.padding(bottom = 5.dp)
                         )
@@ -310,7 +580,8 @@ fun MiniBadge(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(tint.copy(alpha = if (p.isDark) 0.14f else 0.12f))
+            .background(tint.copy(alpha = if (p.isDark) 0.16f else 0.13f))
+            .border(0.8.dp, tint.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
             .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -340,23 +611,38 @@ fun MorneloPillToggle(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val p = LocalMorneloPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val trackColor by animateColorAsState(
         targetValue = if (checked) p.peach else p.pill,
+        animationSpec = tween(220),
         label = "toggleTrack"
     )
+    val thumbWidth by animateDpAsState(
+        targetValue = if (pressed) 30.dp else 24.dp,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "thumbWidth"
+    )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 2.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        targetValue = when {
+            checked && pressed -> 18.dp
+            checked -> 24.dp
+            else -> 3.dp
+        },
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
         label = "toggleThumb"
     )
-    val interaction = remember { MutableInteractionSource() }
 
     Box(
         modifier = Modifier
-            .size(width = 50.dp, height = 30.dp)
+            .size(width = 52.dp, height = 30.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(trackColor)
-            .border(1.dp, if (checked) p.peach else p.cardBorder, RoundedCornerShape(999.dp))
+            .border(
+                1.dp,
+                if (checked) p.glassBorderTop.copy(alpha = 0.6f) else p.glassBorderTop.copy(alpha = 0.25f),
+                RoundedCornerShape(999.dp)
+            )
             .clickable(interactionSource = interaction, indication = null) {
                 onCheckedChange(!checked)
             },
@@ -365,9 +651,10 @@ fun MorneloPillToggle(
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(if (checked) p.onPeach else p.textMuted)
+                .size(width = thumbWidth, height = 24.dp)
+                .shadow(4.dp, CircleShape)
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (checked) p.onPeach else p.textPrimary.copy(alpha = 0.72f))
         )
     }
 }
@@ -386,20 +673,28 @@ fun DayPickerRow(
         letters.forEachIndexed { index, letter ->
             val bit = 1 shl index
             val selected = (mask and bit) != 0
+            val interaction = remember { MutableInteractionSource() }
+            val bg by animateColorAsState(if (selected) p.peach else p.pill, label = "dayBg")
+            val fg by animateColorAsState(if (selected) p.onPeach else p.textSecondary, label = "dayFg")
             Box(
                 modifier = Modifier
                     .size(40.dp)
+                    .iosPressScale(interaction, pressedScale = 0.90f)
                     .clip(CircleShape)
-                    .background(if (selected) p.peach else p.pill)
-                    .border(1.dp, if (selected) p.peach else p.cardBorder, CircleShape)
-                    .clickable {
+                    .background(bg)
+                    .border(
+                        1.dp,
+                        if (selected) p.glassBorderTop.copy(alpha = 0.65f) else p.glassBorderTop.copy(alpha = 0.25f),
+                        CircleShape
+                    )
+                    .clickable(interactionSource = interaction, indication = null) {
                         onMaskChange(if (selected) mask and bit.inv() else mask or bit)
                     },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = letter,
-                    color = if (selected) p.onPeach else p.textSecondary,
+                    color = fg,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -415,15 +710,31 @@ fun FloatingPillNav(
     modifier: Modifier = Modifier
 ) {
     val p = LocalMorneloPalette.current
-    Surface(
+    val dockShape = RoundedCornerShape(999.dp)
+    val borderBrush = Brush.linearGradient(
+        colors = listOf(p.glassBorderTop, p.glassBorderTop.copy(alpha = 0.2f), p.glassBorderBottom)
+    )
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        shape = RoundedCornerShape(999.dp),
-        color = p.navBar,
-        border = BorderStroke(1.dp, p.cardBorder),
-        shadowElevation = if (p.isDark) 8.dp else 10.dp
+            .padding(horizontal = 20.dp)
+            .shadow(
+                elevation = if (p.isDark) 18.dp else 16.dp,
+                shape = dockShape,
+                ambientColor = Color.Black.copy(alpha = if (p.isDark) 0.45f else 0.14f)
+            )
+            .clip(dockShape)
+            .background(p.navBar)
+            .border(1.dp, borderBrush, dockShape)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(22.dp)
+                .background(Brush.verticalGradient(listOf(p.glassSheenTop, Color.Transparent)))
+        )
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -433,19 +744,34 @@ fun FloatingPillNav(
         ) {
             MorneloTab.entries.forEach { tab ->
                 val selected = tab == selectedTab
+                val interaction = remember { MutableInteractionSource() }
                 val bg by animateColorAsState(
                     targetValue = if (selected) p.peachSoft else Color.Transparent,
+                    animationSpec = tween(220),
                     label = "navPillBg"
                 )
                 val fg by animateColorAsState(
                     targetValue = if (selected) p.peach else p.textMuted,
+                    animationSpec = tween(220),
                     label = "navPillFg"
                 )
                 Row(
                     modifier = Modifier
+                        .iosPressScale(interaction, pressedScale = 0.92f)
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        )
                         .clip(RoundedCornerShape(999.dp))
                         .background(bg)
-                        .clickable { onSelect(tab) }
+                        .border(
+                            width = if (selected) 0.8.dp else 0.dp,
+                            color = if (selected) p.peach.copy(alpha = 0.35f) else Color.Transparent,
+                            shape = RoundedCornerShape(999.dp)
+                        )
+                        .clickable(interactionSource = interaction, indication = null) { onSelect(tab) }
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)

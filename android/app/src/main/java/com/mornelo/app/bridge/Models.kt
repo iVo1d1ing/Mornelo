@@ -22,6 +22,26 @@ enum class MissionKind(val displayName: String, val description: String) {
 }
 
 @Serializable
+enum class ThemeStyle(val displayName: String, val subtitle: String, val isDark: Boolean) {
+    @SerialName("liquid_glass") LIQUID_GLASS("Liquid Glass", "Frosted twilight", true),
+    @SerialName("sunset_glass") SUNSET_GLASS("Sunset Glass", "Warm golden hour", true),
+    @SerialName("aurora_mint") AURORA_MINT("Aurora Mint", "Deep calm sea", true),
+    @SerialName("frost_light") FROST_LIGHT("Frost Light", "Airy pearl glass", false)
+}
+
+fun to12Hour(hour24: Int): Pair<Int, Boolean> {
+    val h = ((hour24 % 24) + 24) % 24
+    val isPm = h >= 12
+    val h12 = if (h % 12 == 0) 12 else h % 12
+    return h12 to isPm
+}
+
+fun from12Hour(hour12: Int, isPm: Boolean): Int {
+    val normalized = hour12.coerceIn(1, 12) % 12
+    return if (isPm) normalized + 12 else normalized
+}
+
+@Serializable
 data class Alarm(
     val id: Long = 0,
     val label: String = "",
@@ -54,18 +74,15 @@ data class Alarm(
         if (use24Hour) {
             return "%02d:%02d".format(hour, minute) to ""
         }
-        val period = if (hour < 12) "AM" else "PM"
-        val h12 = when (val mod = hour % 12) {
-            0 -> 12
-            else -> mod
-        }
-        return "%d:%02d".format(h12, minute) to period
+        val (h12, isPm) = to12Hour(hour)
+        return "%d:%02d".format(h12, minute) to (if (isPm) "PM" else "AM")
     }
 }
 
 @Serializable
 data class AppSettings(
     @SerialName("dark_theme") val darkTheme: Boolean = true,
+    @SerialName("theme_style") val themeStyle: ThemeStyle = ThemeStyle.LIQUID_GLASS,
     @SerialName("use_24_hour") val use24Hour: Boolean = false,
     @SerialName("default_snooze_minutes") val defaultSnoozeMinutes: Int = 5,
     @SerialName("default_fade_in_seconds") val defaultFadeInSeconds: Int = 30
