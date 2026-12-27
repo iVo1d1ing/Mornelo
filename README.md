@@ -49,11 +49,11 @@
 > **Official releases are published exclusively on GitHub Releases** (Android 8.0+, `arm64-v8a` / `armeabi-v7a` / `x86_64`).
 
 1. Open the [**Releases page**](https://github.com/iVo1d1ing/Mornelo/releases/latest) on your Android phone.
-2. Download **`Mornelo-v0.6.2-alpha-release.apk`** (`14.51 MB`).
+2. Download **`Mornelo-v0.7.0-alpha-release.apk`** (`14.53 MB`).
 3. Open the file and allow installation from your browser/files app if prompted.
 4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the wake-up screen!
 
-*(Or install via USB debugging: `adb install -r Mornelo-v0.6.2-alpha-release.apk`)*
+*(Or install via USB debugging: `adb install -r Mornelo-v0.7.0-alpha-release.apk`)*
 
 *(Tip: you can also track `https://github.com/iVo1d1ing/Mornelo` in **Obtainium**, or use Mornelo's built-in **Settings → App Updates** auto-checker!)*
 
@@ -66,7 +66,7 @@
 | | Feature | What it does |
 |---|---|---|
 | **Glass UI** | 4 themes + 3 clean backgrounds | *Liquid Glass*, *Sunset Glass*, *Aurora Mint*, *Frost Light* paired with *Minimal*, *Starlight*, or *Solid* backgrounds |
-| **Fluid Motion** | iOS-style spring animations | Press-scale squish, floating pill nav, staggered card entrance, rolling time digits, and AM/PM segmented slider |
+| **Fluid Motion** | iOS-style glass dock & springs | Tap-and-hold sliding glass bottom nav bar with haptic ticks, press-scale squish, staggered entrance, rolling digits & AM/PM slider |
 | **Quick Actions** | Hold to edit or delete | Long-press any alarm card for haptic feedback + a frosted-glass action sheet |
 | **In-App Updates** | Auto-check & direct install | Checks GitHub Releases on launch with **Update now** / **Leave it** prompt and live download progress |
 | **Rust Engine** | `mornelo-core` | Exact scheduling, repeat bitmasks, DST/offset countdowns, mission engine, streak tracking, and update checker |
@@ -79,16 +79,16 @@
 
 ## Verify Your Download
 
-- **Latest APK (`Mornelo-v0.6.2-alpha-release.apk`) SHA-256:**
+- **Latest APK (`Mornelo-v0.7.0-alpha-release.apk`) SHA-256:**
   ```text
-  2256d3dc928d5bdf9a046068134a9c588824a6c802224258d6502c71cc1a3d81
+  d5ea06ae7624653b4614f182041e6afb75a665724303ecf6796b41edeb5b51f7
   ```
 - **Release signing certificate SHA-256:**
   ```text
   6C:D7:C7:B9:25:97:6F:2A:11:0C:BD:90:78:89:A1:B0:7B:47:AC:7E:13:AE:38:77:92:DF:14:B5:6E:FA:4C:76
   ```
-- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.6.2-alpha-release.apk -Algorithm SHA256`
-- Check on Linux / macOS: `sha256sum Mornelo-v0.6.2-alpha-release.apk`
+- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.7.0-alpha-release.apk -Algorithm SHA256`
+- Check on Linux / macOS: `sha256sum Mornelo-v0.7.0-alpha-release.apk`
 
 ---
 

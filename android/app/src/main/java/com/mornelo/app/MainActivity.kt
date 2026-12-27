@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -161,6 +162,11 @@ class MainActivity : ComponentActivity() {
                                     onToggleAlarm = { id, enabled ->
                                         state = MorneloStorage.toggleAlarm(this@MainActivity, state, id, enabled)
                                         nowMs = System.currentTimeMillis()
+                                        if (enabled) {
+                                            val next = MorneloCoreBridge.findNextAlarm(state, nowMs)
+                                            val msg = next?.let { "Alarm set · ${it.dayLabel} ${it.countdownText}" } ?: "Alarm turned on"
+                                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                                        }
                                     },
                                     onEditAlarm = { alarm -> editingAlarm = alarm },
                                     onDeleteAlarm = { id ->
@@ -271,6 +277,9 @@ class MainActivity : ComponentActivity() {
                                 state = MorneloStorage.upsertAlarm(this@MainActivity, state, updated)
                                 nowMs = System.currentTimeMillis()
                                 editingAlarm = null
+                                val next = MorneloCoreBridge.findNextAlarm(state, nowMs)
+                                val msg = next?.let { "Alarm set · ${it.dayLabel} ${it.countdownText}" } ?: "Alarm saved"
+                                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                             },
                             onDelete = if (target.id != 0L) {
                                 { id ->

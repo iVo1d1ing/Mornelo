@@ -27,6 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,10 +48,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mornelo.app.alarm.AlarmScheduler
 import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MorneloState
 import com.mornelo.app.bridge.NextAlarmInfo
@@ -69,7 +74,10 @@ fun HomeScreen(
     onDeleteAlarm: (Long) -> Unit
 ) {
     val p = LocalMorneloPalette.current
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val needsExact = !AlarmScheduler.canScheduleExact(context)
+    val needsFullScreen = !AlarmScheduler.canUseFullScreenIntent(context)
     val hourNow = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = when (hourNow) {
         in 5..11 -> "Good morning"
@@ -105,6 +113,62 @@ fun HomeScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = p.textPrimary
                 )
+            }
+        }
+
+        if (needsExact || needsFullScreen) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(p.butter.copy(alpha = 0.14f))
+                        .border(1.dp, p.butter.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = null,
+                            tint = p.butter,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Allow alarm permissions",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = p.butter
+                        )
+                    }
+                    Text(
+                        text = "Android needs exact alarm & full-screen permission so Mornelo rings reliably on time.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.textSecondary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (needsExact) {
+                            Button(
+                                onClick = { AlarmScheduler.openExactAlarmSettings(context) },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.butter, contentColor = p.onPeach)
+                            ) {
+                                Text("Allow exact", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (needsFullScreen) {
+                            Button(
+                                onClick = { AlarmScheduler.openFullScreenIntentSettings(context) },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach)
+                            ) {
+                                Text("Allow full-screen", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
         }
 

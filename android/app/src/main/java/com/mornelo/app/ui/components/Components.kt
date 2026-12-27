@@ -3,7 +3,6 @@ package com.mornelo.app.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -29,12 +28,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +46,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoGraph
@@ -765,19 +778,85 @@ fun FloatingPillNav(
     showUpdateBadge: Boolean = false
 ) {
     val p = LocalMorneloPalette.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val tabs = MorneloTab.entries
+    val tabCount = tabs.size
     val dockShape = RoundedCornerShape(999.dp)
     val borderBrush = Brush.linearGradient(
         colors = listOf(p.glassBorderTop, p.glassBorderTop.copy(alpha = 0.2f), p.glassBorderBottom)
+    )
+
+    var trackWidthPx by remember { mutableFloatStateOf(0f) }
+    var isHolding by remember { mutableStateOf(false) }
+    var dragCenterX by remember { mutableFloatStateOf(0f) }
+    var previewIndex by remember { mutableIntStateOf(selectedTab.ordinal) }
+
+    val slotWidthPx = if (trackWidthPx > 0f) trackWidthPx / tabCount else 0f
+    val activeIndex = if (isHolding) previewIndex else selectedTab.ordinal
+    val targetCenterX = if (isHolding && slotWidthPx > 0f) {
+        dragCenterX.coerceIn(slotWidthPx / 2f, trackWidthPx - slotWidthPx / 2f)
+    } else {
+        slotWidthPx * (selectedTab.ordinal + 0.5f)
+    }
+
+    // Smooth liquid-glass tracking when sliding, snappy spring settle on tap or release.
+    val animatedCenterX by animateFloatAsState(
+        targetValue = targetCenterX,
+        animationSpec = if (isHolding) {
+            spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessHigh)
+        } else {
+            spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "glassPillX"
+    )
+    val pillScaleX by animateFloatAsState(
+        targetValue = if (isHolding) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "glassPillScaleX"
+    )
+    val pillScaleY by animateFloatAsState(
+        targetValue = if (isHolding) 1.16f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "glassPillScaleY"
+    )
+    val dockScale by animateFloatAsState(
+        targetValue = if (isHolding) 1.015f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        label = "dockScale"
+    )
+
+    val pillFillBrush = Brush.verticalGradient(
+        colors = if (isHolding) {
+            listOf(
+                p.peach.copy(alpha = if (p.isDark) 0.34f else 0.28f),
+                Color.White.copy(alpha = if (p.isDark) 0.14f else 0.65f)
+            )
+        } else {
+            listOf(
+                p.peachSoft.copy(alpha = (p.peachSoft.alpha + 0.06f).coerceAtMost(0.45f)),
+                p.peachSoft
+            )
+        }
+    )
+    val pillBorderBrush = Brush.verticalGradient(
+        colors = if (isHolding) {
+            listOf(Color.White.copy(alpha = 0.78f), p.peach.copy(alpha = 0.55f))
+        } else {
+            listOf(p.glassBorderTop.copy(alpha = 0.55f), p.peach.copy(alpha = 0.32f))
+        }
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
+            .scale(dockScale)
             .shadow(
-                elevation = if (p.isDark) 18.dp else 16.dp,
+                elevation = if (isHolding) 24.dp else if (p.isDark) 18.dp else 16.dp,
                 shape = dockShape,
-                ambientColor = Color.Black.copy(alpha = if (p.isDark) 0.45f else 0.14f)
+                ambientColor = Color.Black.copy(alpha = if (p.isDark) 0.45f else 0.14f),
+                spotColor = if (isHolding) p.peach.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.15f)
             )
             .clip(dockShape)
             .background(p.navBar)
@@ -790,70 +869,119 @@ fun FloatingPillNav(
                 .background(Brush.verticalGradient(listOf(p.glassSheenTop, Color.Transparent)))
         )
 
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MorneloTab.entries.forEach { tab ->
-                val selected = tab == selectedTab
-                val interaction = remember { MutableInteractionSource() }
-                val bg by animateColorAsState(
-                    targetValue = if (selected) p.peachSoft else Color.Transparent,
-                    animationSpec = tween(220),
-                    label = "navPillBg"
-                )
-                val fg by animateColorAsState(
-                    targetValue = if (selected) p.peach else p.textMuted,
-                    animationSpec = tween(220),
-                    label = "navPillFg"
-                )
-                Row(
-                    modifier = Modifier
-                        .iosPressScale(interaction, pressedScale = 0.92f)
-                        .animateContentSize(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        )
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(bg)
-                        .border(
-                            width = if (selected) 0.8.dp else 0.dp,
-                            color = if (selected) p.peach.copy(alpha = 0.35f) else Color.Transparent,
-                            shape = RoundedCornerShape(999.dp)
-                        )
-                        .clickable(interactionSource = interaction, indication = null) { onSelect(tab) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = fg,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        if (showUpdateBadge && tab == MorneloTab.SETTINGS) {
-                            Box(
-                                modifier = Modifier
-                                    .offset(x = 3.dp, y = (-2).dp)
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(p.peach)
-                            )
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .height(52.dp)
+                .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                .pointerInput(selectedTab, tabCount) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val w = size.width.toFloat().coerceAtLeast(1f)
+                        val sw = w / tabCount
+                        isHolding = true
+                        dragCenterX = down.position.x.coerceIn(sw / 2f, w - sw / 2f)
+                        var lastIdx = (down.position.x / sw).toInt().coerceIn(0, tabCount - 1)
+                        previewIndex = lastIdx
+                        if (lastIdx != selectedTab.ordinal) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+
+                        var released = false
+                        while (!released) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) {
+                                released = true
+                            } else {
+                                val x = change.position.x
+                                dragCenterX = x.coerceIn(sw / 2f, w - sw / 2f)
+                                val idx = (x / sw).toInt().coerceIn(0, tabCount - 1)
+                                if (idx != lastIdx) {
+                                    lastIdx = idx
+                                    previewIndex = idx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                change.consume()
+                            }
+                        }
+
+                        isHolding = false
+                        val target = tabs[previewIndex]
+                        if (target != selectedTab) {
+                            onSelect(target)
                         }
                     }
-                    if (selected) {
+                }
+        ) {
+            // Sliding frosted liquid-glass indicator capsule
+            if (slotWidthPx > 0f) {
+                val pillWidthDp = with(density) { slotWidthPx.toDp() }
+                val offsetX = (animatedCenterX - slotWidthPx / 2f).roundToInt()
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(offsetX, 0) }
+                        .width(pillWidthDp)
+                        .fillMaxHeight()
+                        .padding(horizontal = 2.dp, vertical = 2.dp)
+                        .scale(scaleX = pillScaleX, scaleY = pillScaleY)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(pillFillBrush)
+                        .border(width = if (isHolding) 1.3.dp else 0.9.dp, brush = pillBorderBrush, shape = RoundedCornerShape(999.dp))
+                )
+            }
+
+            // Equal-width tab items (icon + crisp label, just like iOS & Mochy Music)
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    val highlighted = index == activeIndex
+                    val fg by animateColorAsState(
+                        targetValue = if (highlighted) p.peach else p.textMuted,
+                        animationSpec = tween(160),
+                        label = "navItemFg"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (highlighted && isHolding) 1.18f else if (highlighted) 1.08f else 0.96f,
+                        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+                        label = "navIconScale"
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = fg,
+                                modifier = Modifier.size(21.dp).scale(iconScale)
+                            )
+                            if (showUpdateBadge && tab == MorneloTab.SETTINGS) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = 3.dp, y = (-2).dp)
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(p.peach)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = tab.label,
                             color = fg,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 10.sp,
+                            fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
                         )
                     }
                 }
