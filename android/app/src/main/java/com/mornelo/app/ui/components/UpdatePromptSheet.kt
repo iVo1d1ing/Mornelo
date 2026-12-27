@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
@@ -38,7 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mornelo.app.bridge.UpdateCheckResult
@@ -128,18 +132,10 @@ fun UpdatePromptSheet(
                     style = MaterialTheme.typography.titleMedium,
                     color = p.textPrimary
                 )
-                val snippet = update.releaseNotes.lineSequence()
-                    .filter { it.isNotBlank() }
-                    .take(6)
-                    .joinToString("\n")
-                if (snippet.isNotBlank()) {
-                    Text(
-                        text = snippet,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.textSecondary,
-                        lineHeight = 19.sp
-                    )
-                }
+                ReleaseNotesBulletList(
+                    notes = update.releaseNotes,
+                    maxItems = 8
+                )
             }
 
             if (downloading) {
@@ -229,6 +225,132 @@ fun UpdatePromptSheet(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
+                }
+            }
+        }
+    }
+}
+
+sealed interface ReleaseNoteEntry {
+    data class Heading(val text: String) : ReleaseNoteEntry
+    data class Bullet(val lead: String?, val body: String) : ReleaseNoteEntry
+}
+
+fun parseCleanReleaseNotes(raw: String, maxBullets: Int = 8): List<ReleaseNoteEntry> {
+    if (raw.isBlank()) return emptyList()
+    val result = mutableListOf<ReleaseNoteEntry>()
+    var inCodeBlock = false
+    var bullets = 0
+
+    for (origLine in raw.lineSequence()) {
+        val trimmed = origLine.trim()
+        if (trimmed.startsWith("```")) {
+            inCodeBlock = !inCodeBlock
+            continue
+        }
+        if (inCodeBlock || trimmed.isBlank()) continue
+        if (trimmed == "---" || trimmed == "***" || trimmed == "___") continue
+
+        // Stop before verbose install/checksum sections inside in-app prompt
+        val lower = trimmed.lowercase()
+        if (lower.contains("install & verify") || lower.contains("apk sha-256") || lower.contains("signing certificate")) {
+            break
+        }
+
+        if (trimmed.startsWith("#")) {
+            val cleanHeading = cleanMarkdownInline(trimmed.trimStart('#').trim())
+            if (cleanHeading.isNotBlank() && !cleanHeading.lowercase().startsWith("what's new in")) {
+                result.add(ReleaseNoteEntry.Heading(cleanHeading))
+            }
+            continue
+        }
+
+        val isBullet = trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith("• ")
+        val bodyRaw = if (isBullet) trimmed.drop(2).trim() else trimmed
+        val cleaned = cleanMarkdownInline(bodyRaw)
+        if (cleaned.isBlank()) continue
+
+        // Extract optional "Feature name: description" lead-in for crisp bold styling
+        val colonIdx = cleaned.indexOf(": ")
+        val (lead, rest) = if (colonIdx in 2..36) {
+            cleaned.substring(0, colonIdx).trim() to cleaned.substring(colonIdx + 2).trim()
+        } else {
+            null to cleaned
+        }
+        result.add(ReleaseNoteEntry.Bullet(lead, rest))
+        bullets++
+        if (bullets >= maxBullets) break
+    }
+    // Remove trailing orphan heading with no bullets beneath it
+    while (result.isNotEmpty() && result.last() is ReleaseNoteEntry.Heading) {
+        result.removeAt(result.lastIndex)
+    }
+    return result
+}
+
+private fun cleanMarkdownInline(text: String): String =
+    text
+        .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
+        .replace("**", "")
+        .replace("__", "")
+        .replace("`", "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+@Composable
+fun ReleaseNotesBulletList(
+    notes: String,
+    maxItems: Int = 8,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalMorneloPalette.current
+    val entries = remember(notes, maxItems) { parseCleanReleaseNotes(notes, maxItems) }
+    if (entries.isEmpty()) return
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        entries.forEach { entry ->
+            when (entry) {
+                is ReleaseNoteEntry.Heading -> {
+                    Text(
+                        text = entry.text,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = p.peach,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 1.dp)
+                    )
+                }
+
+                is ReleaseNoteEntry.Bullet -> {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 7.dp)
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(p.peach)
+                        )
+                        Text(
+                            text = buildAnnotatedString {
+                                if (entry.lead != null) {
+                                    withStyle(SpanStyle(color = p.textPrimary, fontWeight = FontWeight.SemiBold)) {
+                                        append(entry.lead)
+                                        append(": ")
+                                    }
+                                }
+                                append(entry.body)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.textSecondary,
+                            lineHeight = 19.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }

@@ -81,6 +81,7 @@ import com.mornelo.app.bridge.UpdateCheckResult
 import com.mornelo.app.ui.components.BackdropStyle
 import com.mornelo.app.ui.components.GlassCard
 import com.mornelo.app.ui.components.MorneloPillToggle
+import com.mornelo.app.ui.components.ReleaseNotesBulletList
 import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.ui.theme.AccentTint
 import com.mornelo.app.ui.theme.AlarmLayout
@@ -275,15 +276,9 @@ fun SettingsScreen(
                         )
 
                         if (res.releaseNotes.isNotBlank() && res.status == "update_available") {
-                            val snippet = res.releaseNotes.lineSequence()
-                                .filter { it.isNotBlank() }
-                                .take(5)
-                                .joinToString("\n")
-                            Text(
-                                text = snippet,
-                                color = p.textMuted,
-                                style = MaterialTheme.typography.labelMedium,
-                                lineHeight = 16.sp
+                            ReleaseNotesBulletList(
+                                notes = res.releaseNotes,
+                                maxItems = 6
                             )
                         }
 
