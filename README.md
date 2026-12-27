@@ -44,11 +44,11 @@
 > **Try the alpha build right now** (no Play Store account needed):
 
 1. Open the [**Releases page**](https://github.com/iVo1d1ing/Mornelo/releases/latest) on your Android phone.
-2. Download **`Mornelo-v0.5.0-alpha-debug.apk`**.
+2. Download **`Mornelo-v0.6.0-alpha-release.apk`**.
 3. Open the file and allow installation from your browser/files app if prompted.
 4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the lock-screen wake-up screen!
 
-*(Or via USB debugging: `adb install -r Mornelo-v0.5.0-alpha-debug.apk`)*
+*(Or via USB debugging: `adb install -r Mornelo-v0.6.0-alpha-release.apk`)*
 
 ---
 

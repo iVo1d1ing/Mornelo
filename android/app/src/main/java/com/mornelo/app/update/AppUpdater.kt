@@ -23,6 +23,19 @@ object AppUpdater {
     private const val PREFS_NAME = "mornelo_updater_prefs"
     private const val KEY_AUTO_CHECK = "auto_check_updates"
     private const val KEY_SKIPPED_TAG = "skipped_version_tag"
+    private const val KEY_BACKDROP_STYLE = "backdrop_style"
+
+    fun loadBackdropStyle(context: Context): String {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_BACKDROP_STYLE, "minimal") ?: "minimal"
+    }
+
+    fun saveBackdropStyle(context: Context, key: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_BACKDROP_STYLE, key)
+            .apply()
+    }
 
     fun isAutoCheckEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

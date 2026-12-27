@@ -68,7 +68,9 @@ import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MissionKind
 import com.mornelo.app.bridge.MorneloCoreBridge
 import com.mornelo.app.ui.components.AuroraGlassBackdrop
+import com.mornelo.app.ui.components.BackdropStyle
 import com.mornelo.app.ui.components.iosPressScale
+import com.mornelo.app.update.AppUpdater
 import com.mornelo.app.ui.theme.LocalMorneloPalette
 import com.mornelo.app.ui.theme.MorneloTheme
 import kotlinx.coroutines.delay
@@ -97,11 +99,13 @@ class AlarmRingingActivity : ComponentActivity() {
         )
 
         val challenge = MorneloCoreBridge.createMission(alarm.mission, System.currentTimeMillis() xor alarm.id)
+        val backdropStyle = BackdropStyle.fromKey(AppUpdater.loadBackdropStyle(this))
 
         setContent {
             MorneloTheme(themeStyle = state.settings.themeStyle) {
                 RingingScreen(
                     label = alarm.label.ifBlank { "Morning sunrise" },
+                    backdropStyle = backdropStyle,
                     use24Hour = state.settings.use24Hour,
                     challengeKind = challenge.kind,
                     prompt = challenge.prompt,
@@ -133,6 +137,7 @@ class AlarmRingingActivity : ComponentActivity() {
 @Composable
 private fun RingingScreen(
     label: String,
+    backdropStyle: BackdropStyle,
     use24Hour: Boolean,
     challengeKind: MissionKind,
     prompt: String,
@@ -204,7 +209,7 @@ private fun RingingScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AuroraGlassBackdrop()
+        AuroraGlassBackdrop(style = backdropStyle)
 
         Column(
             modifier = Modifier

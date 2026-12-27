@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.mornelo.app.bridge.AppSettings
 import com.mornelo.app.bridge.ThemeStyle
 import com.mornelo.app.bridge.UpdateCheckResult
+import com.mornelo.app.ui.components.BackdropStyle
 import com.mornelo.app.ui.components.GlassCard
 import com.mornelo.app.ui.components.MorneloPillToggle
 import com.mornelo.app.ui.components.iosPressScale
@@ -64,6 +65,8 @@ import java.io.File
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    backdropStyle: BackdropStyle,
+    onSelectBackdrop: (BackdropStyle) -> Unit,
     onUpdateSettings: (AppSettings) -> Unit,
     onTestAlarm: () -> Unit
 ) {
@@ -336,7 +339,7 @@ fun SettingsScreen(
                 Text("Glass Theme", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Translucent iOS-style frosted glass over live drifting aurora glows.",
+                    "Translucent glass cards paired with your chosen background.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.textMuted
                 )
@@ -363,6 +366,41 @@ fun SettingsScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Background Style", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BackdropStyle.entries.forEach { bg ->
+                        val selected = backdropStyle == bg
+                        val bgIx = remember { MutableInteractionSource() }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .iosPressScale(bgIx, 0.94f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (selected) p.peachSoft else p.pill)
+                                .border(
+                                    1.dp,
+                                    if (selected) p.peach else p.glassBorderTop.copy(alpha = 0.25f),
+                                    RoundedCornerShape(18.dp)
+                                )
+                                .clickable(interactionSource = bgIx, indication = null) { onSelectBackdrop(bg) }
+                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = bg.displayName,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) p.peach else p.textPrimary
+                            )
                         }
                     }
                 }

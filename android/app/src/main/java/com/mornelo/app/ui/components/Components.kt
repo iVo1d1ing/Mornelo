@@ -81,7 +81,6 @@ import com.mornelo.app.bridge.MissionKind
 import com.mornelo.app.bridge.NextAlarmInfo
 import com.mornelo.app.ui.theme.LocalMorneloPalette
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 enum class MorneloTab(val label: String, val icon: ImageVector) {
@@ -110,51 +109,98 @@ fun Modifier.iosPressScale(
     this.scale(scale)
 }
 
+enum class BackdropStyle(val key: String, val displayName: String, val subtitle: String) {
+    MINIMAL("minimal", "Minimal", "Clean calm gradient"),
+    STARLIGHT("starlight", "Starlight", "Soft night stars"),
+    SOLID("solid", "Solid", "Pure flat surface");
+
+    companion object {
+        fun fromKey(key: String?): BackdropStyle =
+            entries.find { it.key == key } ?: MINIMAL
+    }
+}
+
 /**
- * Living animated aurora background so translucent liquid-glass cards visibly float over light.
+ * Clean, distraction-free backdrop with 3 refined styles (no noisy drifting blobs).
  */
 @Composable
-fun AuroraGlassBackdrop(modifier: Modifier = Modifier) {
+fun AuroraGlassBackdrop(
+    style: BackdropStyle = BackdropStyle.MINIMAL,
+    modifier: Modifier = Modifier
+) {
     val p = LocalMorneloPalette.current
-    val transition = rememberInfiniteTransition(label = "auroraDrift")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "auroraPhase"
-    )
+    when (style) {
+        BackdropStyle.SOLID -> {
+            Box(modifier = modifier.fillMaxSize().background(p.background))
+        }
 
-    Canvas(modifier = modifier.fillMaxSize().background(p.background)) {
-        val w = size.width
-        val h = size.height
-        val c1 = Offset(w * (0.78f + 0.14f * cos(phase)), h * (0.12f + 0.08f * sin(phase)))
-        val c2 = Offset(w * (0.16f + 0.12f * sin(phase * 0.8f)), h * (0.38f + 0.10f * cos(phase * 0.9f)))
-        val c3 = Offset(w * (0.68f + 0.16f * cos(phase * 0.7f + 1.4f)), h * (0.78f + 0.08f * sin(phase * 0.8f + 1f)))
+        BackdropStyle.MINIMAL -> {
+            val topTint = if (p.isDark) p.heroStart.copy(alpha = 0.24f) else p.orbOne.copy(alpha = 0.22f)
+            val midColor = p.background
+            val bottomColor = if (p.isDark) Color(0xFF07070D) else p.background
+            Canvas(modifier = modifier.fillMaxSize()) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(midColor, midColor, bottomColor)
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(topTint, Color.Transparent),
+                        center = Offset(size.width * 0.5f, -size.height * 0.08f),
+                        radius = size.width * 0.95f
+                    )
+                )
+            }
+        }
 
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(p.orbOne, Color.Transparent),
-                center = c1,
-                radius = w * 0.82f
+        BackdropStyle.STARLIGHT -> {
+            val transition = rememberInfiniteTransition(label = "starTwinkle")
+            val phase by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = (2f * PI).toFloat(),
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 8000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "starPhase"
             )
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(p.orbTwo, Color.Transparent),
-                center = c2,
-                radius = w * 0.78f
-            )
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(p.orbThree, Color.Transparent),
-                center = c3,
-                radius = w * 0.72f
-            )
-        )
+            val stars = remember {
+                // Deterministic crisp star field (no random flicker on recomposition).
+                List(46) { i ->
+                    val fx = ((i * 73 + 19) % 100) / 100f
+                    val fy = ((i * 41 + 7) % 88) / 100f
+                    val r = 1.1f + (i % 3) * 0.7f
+                    val offset = (i * 0.9f)
+                    Triple(fx, fy, r to offset)
+                }
+            }
+            val starBase = if (p.isDark) Color(0xFFF6F2EE) else p.lavender.copy(alpha = 0.55f)
+            val bottomColor = if (p.isDark) Color(0xFF070812) else p.background
+            Canvas(modifier = modifier.fillMaxSize()) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(p.background, bottomColor)
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(p.heroStart.copy(alpha = if (p.isDark) 0.22f else 0.18f), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.04f),
+                        radius = size.width * 0.9f
+                    )
+                )
+                stars.forEach { (fx, fy, meta) ->
+                    val (radius, offset) = meta
+                    val alpha = (0.18f + 0.52f * ((sin(phase + offset) + 1f) * 0.5f))
+                    drawCircle(
+                        color = starBase.copy(alpha = alpha),
+                        radius = radius.dp.toPx() * 0.65f,
+                        center = Offset(fx * size.width, fy * size.height)
+                    )
+                }
+            }
+        }
     }
 }
 

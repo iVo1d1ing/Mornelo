@@ -52,6 +52,7 @@ import com.mornelo.app.bridge.MorneloCoreBridge
 import com.mornelo.app.bridge.SoundPreset
 import com.mornelo.app.bridge.UpdateCheckResult
 import com.mornelo.app.ui.components.AuroraGlassBackdrop
+import com.mornelo.app.ui.components.BackdropStyle
 import com.mornelo.app.ui.components.FloatingPillNav
 import com.mornelo.app.ui.components.MorneloTab
 import com.mornelo.app.ui.components.UpdatePromptSheet
@@ -90,6 +91,9 @@ class MainActivity : ComponentActivity() {
             var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
             var availableUpdate by remember { mutableStateOf<UpdateCheckResult?>(null) }
             var showUpdatePrompt by remember { mutableStateOf(false) }
+            var backdropStyle by remember {
+                mutableStateOf(BackdropStyle.fromKey(AppUpdater.loadBackdropStyle(this@MainActivity)))
+            }
 
             LaunchedEffect(Unit) {
                 AlarmScheduler.rescheduleAll(this@MainActivity)
@@ -126,7 +130,7 @@ class MainActivity : ComponentActivity() {
             MorneloTheme(themeStyle = state.settings.themeStyle) {
                 val p = LocalMorneloPalette.current
                 Box(modifier = Modifier.fillMaxSize()) {
-                    AuroraGlassBackdrop()
+                    AuroraGlassBackdrop(style = backdropStyle)
 
                     Box(
                         modifier = Modifier
@@ -191,6 +195,11 @@ class MainActivity : ComponentActivity() {
 
                                 MorneloTab.SETTINGS -> SettingsScreen(
                                     settings = state.settings,
+                                    backdropStyle = backdropStyle,
+                                    onSelectBackdrop = { style ->
+                                        backdropStyle = style
+                                        AppUpdater.saveBackdropStyle(this@MainActivity, style.key)
+                                    },
                                     onUpdateSettings = { next ->
                                         state = state.copy(settings = next)
                                         MorneloStorage.save(this@MainActivity, state)
