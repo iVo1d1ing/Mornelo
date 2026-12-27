@@ -22,9 +22,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -159,16 +161,19 @@ fun AuroraGlassBackdrop(modifier: Modifier = Modifier) {
 /**
  * Multi-layered iOS liquid-glass card with translucent fill, top specular sheen, and gradient edge.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Int = 28,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalMorneloPalette.current
     val shape = RoundedCornerShape(cornerRadius.dp)
     val interaction = remember { MutableInteractionSource() }
+    val hasClick = onClick != null || onLongClick != null
     val borderBrush = Brush.linearGradient(
         colors = listOf(p.glassBorderTop, p.glassBorderTop.copy(alpha = 0.16f), p.glassBorderBottom)
     )
@@ -182,7 +187,7 @@ fun GlassCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.iosPressScale(interaction) else Modifier)
+            .then(if (hasClick) Modifier.iosPressScale(interaction) else Modifier)
             .shadow(
                 elevation = if (p.isDark) 10.dp else 14.dp,
                 shape = shape,
@@ -193,11 +198,12 @@ fun GlassCard(
             .background(surfaceBrush)
             .border(width = 1.dp, brush = borderBrush, shape = shape)
             .then(
-                if (onClick != null) {
-                    Modifier.clickable(
+                if (hasClick) {
+                    Modifier.combinedClickable(
                         interactionSource = interaction,
                         indication = null,
-                        onClick = onClick
+                        onClick = { onClick?.invoke() },
+                        onLongClick = onLongClick
                     )
                 } else {
                     Modifier
@@ -487,7 +493,8 @@ fun AlarmCard(
     alarm: Alarm,
     use24Hour: Boolean,
     onToggle: (Boolean) -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
 ) {
     val p = LocalMorneloPalette.current
     val contentAlpha by animateFloatAsState(
@@ -505,7 +512,8 @@ fun AlarmCard(
     GlassCard(
         modifier = Modifier.scale(scale),
         cornerRadius = 28,
-        onClick = onClick
+        onClick = onClick,
+        onLongClick = onLongClick
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

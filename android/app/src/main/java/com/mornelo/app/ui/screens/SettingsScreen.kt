@@ -28,7 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
@@ -396,7 +396,7 @@ fun SettingsScreen(
                             ) {
                                 Text("Open release page", color = p.textSecondary, style = MaterialTheme.typography.labelMedium)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = p.textSecondary, modifier = Modifier.size(14.dp))
+                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = p.textSecondary, modifier = Modifier.size(14.dp))
                             }
                         }
                     }

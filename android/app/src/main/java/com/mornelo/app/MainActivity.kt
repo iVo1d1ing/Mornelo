@@ -141,6 +141,10 @@ class MainActivity : ComponentActivity() {
                                         nowMs = System.currentTimeMillis()
                                     },
                                     onEditAlarm = { alarm -> editingAlarm = alarm },
+                                    onDeleteAlarm = { id ->
+                                        state = MorneloStorage.deleteAlarm(this@MainActivity, state, id)
+                                        nowMs = System.currentTimeMillis()
+                                    },
                                     onCreateAlarm = {
                                         editingAlarm = Alarm(
                                             id = 0L,
