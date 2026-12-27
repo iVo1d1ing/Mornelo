@@ -28,11 +28,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
@@ -48,8 +43,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import com.mornelo.app.R
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,6 +72,7 @@ import com.mornelo.app.bridge.AppSettings
 import com.mornelo.app.bridge.ThemeStyle
 import com.mornelo.app.bridge.UpdateCheckResult
 import com.mornelo.app.ui.components.BackdropStyle
+import com.mornelo.app.ui.components.CustomSnoozeDialog
 import com.mornelo.app.ui.components.GlassCard
 import com.mornelo.app.ui.components.MorneloPillToggle
 import com.mornelo.app.ui.components.ReleaseNotesBulletList
@@ -898,61 +892,13 @@ fun SettingsScreen(
     }
 
     if (showDefaultSnoozeDialog) {
-        var raw by remember { mutableStateOf(settings.defaultSnoozeMinutes.toString()) }
-        val parsed = raw.toIntOrNull()?.takeIf { it in 1..30 }
-        AlertDialog(
-            onDismissRequest = { showDefaultSnoozeDialog = false },
-            containerColor = p.backgroundElevated,
-            shape = RoundedCornerShape(28.dp),
-            title = { Text("Custom default snooze", color = p.textPrimary, style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Pick any duration from 1 to 30 minutes.", color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
-                        value = raw,
-                        onValueChange = { next -> raw = next.filter { it.isDigit() }.take(2) },
-                        singleLine = true,
-                        placeholder = { Text("e.g. 7 or 20") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                parsed?.let {
-                                    onUpdateSettings(settings.copy(defaultSnoozeMinutes = it))
-                                    showDefaultSnoozeDialog = false
-                                }
-                            }
-                        ),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = p.peach,
-                            unfocusedBorderColor = p.glassBorderTop.copy(alpha = 0.3f),
-                            focusedTextColor = p.textPrimary,
-                            unfocusedTextColor = p.textPrimary,
-                            cursorColor = p.peach
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        parsed?.let {
-                            onUpdateSettings(settings.copy(defaultSnoozeMinutes = it))
-                            showDefaultSnoozeDialog = false
-                        }
-                    },
-                    enabled = parsed != null,
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach)
-                ) {
-                    Text("Apply", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDefaultSnoozeDialog = false }) {
-                    Text("Cancel", color = p.textSecondary)
-                }
+        CustomSnoozeDialog(
+            title = "Custom default snooze",
+            currentMinutes = settings.defaultSnoozeMinutes,
+            onDismiss = { showDefaultSnoozeDialog = false },
+            onApply = { mins ->
+                onUpdateSettings(settings.copy(defaultSnoozeMinutes = mins))
+                showDefaultSnoozeDialog = false
             }
         )
     }

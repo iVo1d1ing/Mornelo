@@ -76,6 +76,7 @@ import com.mornelo.app.bridge.MissionKind
 import com.mornelo.app.bridge.SoundPreset
 import com.mornelo.app.bridge.from12Hour
 import com.mornelo.app.bridge.to12Hour
+import com.mornelo.app.ui.components.CustomSnoozeDialog
 import com.mornelo.app.ui.components.DayPickerRow
 import com.mornelo.app.ui.components.GlassSegmentedAmPm
 import com.mornelo.app.ui.components.MorneloPillToggle
@@ -572,6 +573,7 @@ fun AlarmEditorSheet(
 
     if (showCustomSnoozeDialog) {
         CustomSnoozeDialog(
+            title = "Custom snooze",
             currentMinutes = snoozeMinutes,
             onDismiss = { showCustomSnoozeDialog = false },
             onApply = { mins ->
@@ -580,72 +582,6 @@ fun AlarmEditorSheet(
             }
         )
     }
-}
-
-@Composable
-private fun CustomSnoozeDialog(
-    currentMinutes: Int,
-    onDismiss: () -> Unit,
-    onApply: (Int) -> Unit
-) {
-    val p = LocalMorneloPalette.current
-    var raw by remember { mutableStateOf(currentMinutes.toString()) }
-    val parsed = raw.toIntOrNull()?.takeIf { it in 1..30 }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = p.backgroundElevated,
-        shape = RoundedCornerShape(28.dp),
-        title = {
-            Text("Custom snooze", color = p.textPrimary, style = MaterialTheme.typography.titleLarge)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Pick any duration from 1 to 30 minutes.",
-                    color = p.textSecondary,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value = raw,
-                    onValueChange = { next -> raw = next.filter { it.isDigit() }.take(2) },
-                    singleLine = true,
-                    placeholder = { Text("e.g. 7 or 20") },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = { parsed?.let(onApply) }
-                    ),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = p.peach,
-                        unfocusedBorderColor = p.glassBorderTop.copy(alpha = 0.3f),
-                        focusedTextColor = p.textPrimary,
-                        unfocusedTextColor = p.textPrimary,
-                        cursorColor = p.peach
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { parsed?.let(onApply) },
-                enabled = parsed != null,
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach)
-            ) {
-                Text("Apply", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = p.textSecondary)
-            }
-        }
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

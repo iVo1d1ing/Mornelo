@@ -11,7 +11,7 @@
 
 <p>
   <a href="https://github.com/iVo1d1ing/Mornelo/releases/latest">
-    <img src="https://img.shields.io/github/v/release/iVo1d1ing/Mornelo?include_prereleases&style=for-the-badge&color=ffa980&labelColor=1e1e2e&logo=github" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/iVo1d1ing/Mornelo?style=for-the-badge&color=ffa980&labelColor=1e1e2e&logo=github" alt="Latest Release" />
   </a>
   <a href="https://github.com/iVo1d1ing/Mornelo/releases">
     <img src="https://img.shields.io/github/downloads/iVo1d1ing/Mornelo/total?style=for-the-badge&color=f8df95&labelColor=1e1e2e&logo=android" alt="Downloads" />
@@ -49,11 +49,11 @@
 > **Official releases are published exclusively on GitHub Releases** (Android 8.0+, `arm64-v8a` / `armeabi-v7a` / `x86_64`).
 
 1. Open the [**Releases page**](https://github.com/iVo1d1ing/Mornelo/releases/latest) on your Android phone.
-2. Download **`Mornelo-v0.9.1-alpha-release.apk`** (`14.6 MB`).
+2. Download **`Mornelo-v0.9.2-alpha-release.apk`** (`14.6 MB`).
 3. Open the file and allow installation from your browser/files app if prompted.
 4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the wake-up screen!
 
-*(Or install via USB debugging: `adb install -r Mornelo-v0.9.1-alpha-release.apk`)*
+*(Or install via USB debugging: `adb install -r Mornelo-v0.9.2-alpha-release.apk`)*
 
 *(Tip: you can also track `https://github.com/iVo1d1ing/Mornelo` in **Obtainium**, or use Mornelo's built-in **Settings → App Updates** auto-checker!)*
 
@@ -81,16 +81,16 @@
 
 ## Verify Your Download
 
-- **Latest APK (`Mornelo-v0.9.1-alpha-release.apk`) SHA-256:**
+- **Latest APK (`Mornelo-v0.9.2-alpha-release.apk`) SHA-256:**
   ```text
-  9d19f882525c03b45dc8b57ef94483632081168288658922451298945ae957a3
+  927bb166b2fa3e952a71577eecf92272c793fe17ce61a1e00717b3fe6d15331b
   ```
 - **Release signing certificate SHA-256:**
   ```text
   6C:D7:C7:B9:25:97:6F:2A:11:0C:BD:90:78:89:A1:B0:7B:47:AC:7E:13:AE:38:77:92:DF:14:B5:6E:FA:4C:76
   ```
-- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.9.1-alpha-release.apk -Algorithm SHA256`
-- Check on Linux / macOS: `sha256sum Mornelo-v0.9.1-alpha-release.apk`
+- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.9.2-alpha-release.apk -Algorithm SHA256`
+- Check on Linux / macOS: `sha256sum Mornelo-v0.9.2-alpha-release.apk`
 
 ---
 

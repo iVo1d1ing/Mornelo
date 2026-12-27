@@ -19,7 +19,7 @@ object AppUpdater {
     const val REPO_OWNER = "iVo1d1ing"
     const val REPO_NAME = "Mornelo"
     const val RELEASES_PAGE_URL = "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
-    private const val RELEASES_API_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=10"
+    private const val RELEASES_API_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=30"
     private const val PREFS_NAME = "mornelo_updater_prefs"
     private const val KEY_AUTO_CHECK = "auto_check_updates"
     private const val KEY_SKIPPED_TAG = "skipped_version_tag"
@@ -71,11 +71,15 @@ object AppUpdater {
     suspend fun checkForUpdates(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {
         val current = currentVersionName(context)
         try {
-            val conn = (URL(RELEASES_API_URL).openConnection() as HttpURLConnection).apply {
+            val freshUrl = "$RELEASES_API_URL&_=${System.currentTimeMillis()}"
+            val conn = (URL(freshUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
+                useCaches = false
                 connectTimeout = 12_000
                 readTimeout = 15_000
                 setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
+                setRequestProperty("Pragma", "no-cache")
                 setRequestProperty("User-Agent", "Mornelo/$current")
             }
             val code = conn.responseCode
@@ -131,6 +135,8 @@ object AppUpdater {
         runCatching {
             val safeName = apkName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "mornelo-update.apk" }
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+            // Remove older cached APKs so updates never point to a stale file or waste storage.
+            dir.listFiles()?.forEach { old -> if (old.name != safeName && old.name != "$safeName.part") old.delete() }
             val target = File(dir, safeName)
             val temp = File(dir, "$safeName.part")
 

@@ -67,9 +67,15 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -1314,4 +1320,100 @@ fun FloatingPillNav(
             }
         }
     }
+}
+
+/**
+ * Shared glass dialog with a haptic 1–30 minute slider for picking any custom snooze duration.
+ */
+@Composable
+fun CustomSnoozeDialog(
+    title: String,
+    currentMinutes: Int,
+    onDismiss: () -> Unit,
+    onApply: (Int) -> Unit
+) {
+    val p = LocalMorneloPalette.current
+    val haptic = LocalHapticFeedback.current
+    var minutes by remember { mutableIntStateOf(currentMinutes.coerceIn(1, 30)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = p.backgroundElevated,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(title, color = p.textPrimary, style = MaterialTheme.typography.titleLarge)
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "$minutes",
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 46.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = p.peach
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (minutes == 1) "min" else "mins",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.textSecondary,
+                        modifier = Modifier.padding(bottom = 9.dp)
+                    )
+                }
+
+                Slider(
+                    value = minutes.toFloat(),
+                    onValueChange = { next ->
+                        val rounded = next.roundToInt().coerceIn(1, 30)
+                        if (rounded != minutes) {
+                            minutes = rounded
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    },
+                    valueRange = 1f..30f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = p.peach,
+                        activeTrackColor = p.peach,
+                        inactiveTrackColor = p.pill
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    listOf("1m", "15m", "30m").forEach { mark ->
+                        Text(
+                            text = mark,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.textMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onApply(minutes) },
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach)
+            ) {
+                Text("Apply", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = p.textSecondary)
+            }
+        }
+    )
 }
