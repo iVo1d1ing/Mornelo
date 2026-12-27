@@ -21,10 +21,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,7 +66,12 @@ import com.mornelo.app.ui.components.BackdropStyle
 import com.mornelo.app.ui.components.GlassCard
 import com.mornelo.app.ui.components.MorneloPillToggle
 import com.mornelo.app.ui.components.iosPressScale
+import com.mornelo.app.ui.theme.AlarmLayout
+import com.mornelo.app.ui.theme.BlurIntensity
+import com.mornelo.app.ui.theme.GlassStyle
+import com.mornelo.app.ui.theme.HeroLayout
 import com.mornelo.app.ui.theme.LocalMorneloPalette
+import com.mornelo.app.ui.theme.UiStyleConfig
 import com.mornelo.app.ui.theme.paletteFor
 import com.mornelo.app.update.AppUpdater
 import kotlinx.coroutines.launch
@@ -66,7 +81,9 @@ import java.io.File
 fun SettingsScreen(
     settings: AppSettings,
     backdropStyle: BackdropStyle,
+    uiStyle: UiStyleConfig,
     onSelectBackdrop: (BackdropStyle) -> Unit,
+    onUpdateUiStyle: (UiStyleConfig) -> Unit,
     onUpdateSettings: (AppSettings) -> Unit,
     onTestAlarm: () -> Unit
 ) {
@@ -82,6 +99,7 @@ fun SettingsScreen(
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
+    var studioExpanded by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -93,10 +111,12 @@ fun SettingsScreen(
                 Text(
                     text = "PREFERENCES",
                     style = MaterialTheme.typography.labelMedium,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.6.sp,
                     color = p.peach,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "Settings",
                     style = MaterialTheme.typography.headlineMedium,
@@ -333,17 +353,49 @@ fun SettingsScreen(
             }
         }
 
-        // Glass Theme Selector
+        // Blur & Glass Studio (Mochy-style customization with live mini-preview!)
         item {
             GlassCard(cornerRadius = 28) {
-                Text("Glass Theme", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "Translucent glass cards paired with your chosen background.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = p.textMuted
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(p.lavender.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = p.lavender,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text("Blur & Glass Studio", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                        Text(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                "Hardware-accelerated blur · lightweight & smooth"
+                            } else {
+                                "Soft gradient glow · optimized for Android 8–11"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.textMuted
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
+
+                // Live mini-preview box
+                StudioLivePreview(uiStyle = uiStyle)
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Glass Theme", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ThemeStyle.entries.chunked(2).forEach { pair ->
@@ -370,51 +422,213 @@ fun SettingsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-                Text("Background Style", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                val expandIx = remember { MutableInteractionSource() }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    BackdropStyle.entries.forEach { bg ->
-                        val selected = backdropStyle == bg
-                        val bgIx = remember { MutableInteractionSource() }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .iosPressScale(bgIx, 0.94f)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(if (selected) p.peachSoft else p.pill)
-                                .border(
-                                    1.dp,
-                                    if (selected) p.peach else p.glassBorderTop.copy(alpha = 0.25f),
-                                    RoundedCornerShape(18.dp)
-                                )
-                                .clickable(interactionSource = bgIx, indication = null) { onSelectBackdrop(bg) }
-                                .padding(vertical = 10.dp, horizontal = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = bg.displayName,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) p.peach else p.textPrimary
-                            )
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .iosPressScale(expandIx, 0.97f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(p.pill.copy(alpha = 0.72f))
+                        .border(0.8.dp, p.glassBorderTop.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+                        .clickable(interactionSource = expandIx, indication = null) {
+                            studioExpanded = !studioExpanded
                         }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Customize blur & layout",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontSize = 14.5.sp,
+                            color = p.textPrimary
+                        )
+                        Text(
+                            text = "${backdropStyle.displayName} · Blur ${uiStyle.blurIntensity.displayName} · ${uiStyle.glassStyle.displayName} · ${uiStyle.alarmLayout.displayName}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = 11.sp,
+                            color = p.textMuted,
+                            maxLines = 1
+                        )
+                    }
+                    Icon(
+                        imageVector = if (studioExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (studioExpanded) "Collapse options" else "Expand options",
+                        tint = p.peach
+                    )
+                }
+
+                AnimatedVisibility(visible = studioExpanded) {
+                    Column(modifier = Modifier.padding(top = 14.dp)) {
+                        OptionRowHeader("Background Style", backdropStyle.subtitle)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            BackdropStyle.entries.forEach { bg ->
+                                StudioPillOption(
+                                    text = bg.displayName,
+                                    selected = backdropStyle == bg,
+                                    onClick = { onSelectBackdrop(bg) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OptionRowHeader("Blur Intensity", if (uiStyle.blurIntensity == BlurIntensity.OFF) "Off (fastest battery)" else "${uiStyle.blurIntensity.radiusDp}dp ambient frost")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BlurIntensity.entries.forEach { blur ->
+                                StudioPillOption(
+                                    text = blur.displayName,
+                                    selected = uiStyle.blurIntensity == blur,
+                                    onClick = { onUpdateUiStyle(uiStyle.copy(blurIntensity = blur)) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OptionRowHeader("Card Surface", "Translucency & border")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GlassStyle.entries.forEach { gs ->
+                                StudioPillOption(
+                                    text = gs.displayName,
+                                    selected = uiStyle.glassStyle == gs,
+                                    onClick = { onUpdateUiStyle(uiStyle.copy(glassStyle = gs)) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OptionRowHeader("Alarm Card Layout", "Clock row style")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AlarmLayout.entries.forEach { layout ->
+                                StudioPillOption(
+                                    text = layout.displayName,
+                                    selected = uiStyle.alarmLayout == layout,
+                                    onClick = { onUpdateUiStyle(uiStyle.copy(alarmLayout = layout)) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OptionRowHeader("Next Alarm Banner", "Top card on Home")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HeroLayout.entries.forEach { hl ->
+                                StudioPillOption(
+                                    text = hl.displayName,
+                                    selected = uiStyle.heroLayout == hl,
+                                    onClick = { onUpdateUiStyle(uiStyle.copy(heroLayout = hl)) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        SettingToggleRow(
+                            title = "Show live clock",
+                            subtitle = "Ambient clock pill beside greeting",
+                            checked = uiStyle.showLiveClock,
+                            onCheckedChange = { onUpdateUiStyle(uiStyle.copy(showLiveClock = it)) }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        SettingToggleRow(
+                            title = "Fluid animations",
+                            subtitle = "Dial arcs, aurora drift & vinyl spin",
+                            checked = uiStyle.fluidAnimations,
+                            onCheckedChange = { onUpdateUiStyle(uiStyle.copy(fluidAnimations = it)) }
+                        )
                     }
                 }
             }
         }
 
+        // Alarm Defaults Card
         item {
             GlassCard(cornerRadius = 28) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(p.mint.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = null,
+                            tint = p.mint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text("Alarm Defaults", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                        Text("Applied automatically to new alarms", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
                 SettingToggleRow(
                     title = "Use 24-hour clock",
                     subtitle = if (settings.use24Hour) "Showing 19:30 format" else "Showing 7:30 PM (AM / PM) format",
                     checked = settings.use24Hour,
                     onCheckedChange = { onUpdateSettings(settings.copy(use24Hour = it)) }
                 )
+
+                Spacer(modifier = Modifier.height(14.dp))
+                OptionRowHeader("Default snooze", "${settings.defaultSnoozeMinutes} minutes")
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(5, 10, 15).forEach { mins ->
+                        StudioPillOption(
+                            text = "${mins}m",
+                            selected = settings.defaultSnoozeMinutes == mins,
+                            onClick = { onUpdateSettings(settings.copy(defaultSnoozeMinutes = mins)) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                OptionRowHeader("Default fade-in", if (settings.defaultFadeInSeconds == 0) "Off" else "${settings.defaultFadeInSeconds} seconds")
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(0, 15, 30, 60).forEach { secs ->
+                        StudioPillOption(
+                            text = if (secs == 0) "Off" else "${secs}s",
+                            selected = settings.defaultFadeInSeconds == secs,
+                            onClick = { onUpdateSettings(settings.copy(defaultFadeInSeconds = secs)) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
 
@@ -541,5 +755,150 @@ private fun SettingToggleRow(
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = p.textMuted)
         }
         MorneloPillToggle(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun OptionRowHeader(title: String, subtitle: String) {
+    val p = LocalMorneloPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.labelMedium,
+            color = p.textMuted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun StudioPillOption(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalMorneloPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .iosPressScale(interaction, 0.93f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) p.peachSoft else p.pill)
+            .border(
+                0.9.dp,
+                if (selected) p.peach else p.glassBorderTop.copy(alpha = 0.22f),
+                RoundedCornerShape(16.dp)
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(vertical = 9.dp, horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) p.peach else p.textSecondary,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun StudioLivePreview(uiStyle: UiStyleConfig) {
+    val p = LocalMorneloPalette.current
+    val blurDp = (uiStyle.blurIntensity.radiusDp * 0.45f).toInt()
+    val useHwBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurDp > 0
+    val cardAlpha = when (uiStyle.glassStyle) {
+        GlassStyle.GLASS -> if (uiStyle.blurIntensity == BlurIntensity.DEEP) 0.56f else 0.74f
+        GlassStyle.MATTE -> 0.94f
+        GlassStyle.OUTLINED -> 0.28f
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(92.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(p.background)
+            .border(0.8.dp, p.glassBorderTop.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
+    ) {
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .matchParentSize()
+                .then(if (useHwBlur) Modifier.blur(blurDp.dp, BlurredEdgeTreatment.Unbounded) else Modifier)
+        ) {
+            val alpha = if (uiStyle.blurIntensity == BlurIntensity.OFF) 0.16f else 0.52f
+            drawCircle(
+                color = p.peach.copy(alpha = alpha),
+                radius = size.height * 0.72f,
+                center = Offset(size.width * 0.22f, size.height * 0.25f)
+            )
+            drawCircle(
+                color = p.lavender.copy(alpha = alpha * 0.9f),
+                radius = size.height * 0.68f,
+                center = Offset(size.width * 0.80f, size.height * 0.72f)
+            )
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(p.glassSurface.copy(alpha = cardAlpha))
+                .border(
+                    width = if (uiStyle.glassStyle == GlassStyle.OUTLINED) 1.1.dp else 0.8.dp,
+                    color = if (uiStyle.glassStyle == GlassStyle.OUTLINED) p.peach.copy(alpha = 0.5f) else p.glassBorderTop.copy(alpha = 0.4f),
+                    shape = RoundedCornerShape(18.dp)
+                )
+                .padding(horizontal = 14.dp, vertical = if (uiStyle.alarmLayout == AlarmLayout.COMPACT) 9.dp else 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (uiStyle.alarmLayout == AlarmLayout.VINYL) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(p.peachSoft)
+                        .border(1.dp, p.peach.copy(alpha = 0.6f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(p.peach))
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "7:00 AM",
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.ExtraBold),
+                    color = p.textPrimary,
+                    fontSize = if (uiStyle.alarmLayout == AlarmLayout.COMPACT) 18.sp else 22.sp
+                )
+                Text(
+                    text = "${uiStyle.glassStyle.displayName} · ${uiStyle.alarmLayout.displayName} · Blur ${uiStyle.blurIntensity.displayName}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = p.textSecondary,
+                    fontSize = 10.5.sp
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 36.dp, height = 20.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(p.peach)
+                    .padding(end = 3.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Box(Modifier.size(14.dp).clip(CircleShape).background(Color.White))
+            }
+        }
     }
 }

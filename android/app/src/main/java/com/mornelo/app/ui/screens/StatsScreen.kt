@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +42,8 @@ fun StatsScreen(
     recentDays: List<DayDot>
 ) {
     val p = LocalMorneloPalette.current
+    val doneCount = recentDays.count { it.completed }
+    val weekProgress = if (recentDays.isNotEmpty()) doneCount.toFloat() / recentDays.size.toFloat() else 0f
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -48,10 +55,12 @@ fun StatsScreen(
                 Text(
                     text = "MORNING RHYTHM",
                     style = MaterialTheme.typography.labelMedium,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.6.sp,
                     color = p.mint,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "Your Streaks",
                     style = MaterialTheme.typography.headlineMedium,
@@ -91,14 +100,38 @@ fun StatsScreen(
 
         item {
             GlassCard(cornerRadius = 28) {
-                Text("Last 7 Days", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "Each glowing dot marks an on-time morning wake-up tracked by Mornelo's Rust core.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = p.textMuted
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Last 7 Days", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(p.peachSoft)
+                            .border(0.8.dp, p.peach.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "$doneCount / ${recentDays.size} mornings",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.peach,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { weekProgress },
+                    color = p.peach,
+                    trackColor = p.pill,
+                    strokeCap = StrokeCap.Round,
+                    modifier = Modifier.fillMaxWidth().height(6.dp)
                 )
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -107,28 +140,39 @@ fun StatsScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(if (dot.completed) p.peach else p.pill)
                                     .border(
-                                        1.dp,
-                                        if (dot.completed) p.peach else p.glassBorderTop.copy(alpha = 0.25f),
+                                        0.9.dp,
+                                        if (dot.completed) p.peach else p.glassBorderTop.copy(alpha = 0.22f),
                                         CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = if (dot.completed) "☀" else "·",
-                                    color = if (dot.completed) p.onPeach else p.textMuted,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                if (dot.completed) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WbSunny,
+                                        contentDescription = "Completed",
+                                        tint = p.onPeach,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(5.dp)
+                                            .clip(CircleShape)
+                                            .background(p.textMuted.copy(alpha = 0.6f))
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = dot.isoDate.takeLast(2),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = p.textMuted,
-                                fontSize = 11.sp
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = if (dot.completed) p.textPrimary else p.textMuted,
+                                fontSize = 11.sp,
+                                fontWeight = if (dot.completed) FontWeight.Bold else FontWeight.Medium
                             )
                         }
                     }
@@ -141,7 +185,7 @@ fun StatsScreen(
                 Text("Gentle Morning Tip", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    "Keep a 30-second fade-in paired with one easy math warm-up. Your brain wakes up smoothly without the harsh jolt—making snoozing way less tempting.",
+                    "Pair a 30-second fade-in with one quick math warm-up. Your brain wakes smoothly without the harsh jolt—making snoozing way less tempting.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.textSecondary
                 )
@@ -159,21 +203,26 @@ private fun StatPillCard(
     tint: Color
 ) {
     val p = LocalMorneloPalette.current
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(p.glassSurface)
-            .border(1.dp, p.glassBorderTop.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
-            .padding(vertical = 18.dp, horizontal = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    GlassCard(
+        modifier = modifier,
+        cornerRadius = 24
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            value,
-            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, fontFeatureSettings = "tnum"),
-            color = tint
-        )
-        Text(unit, style = MaterialTheme.typography.labelMedium, color = p.textSecondary, fontSize = 11.sp)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = p.textMuted, fontSize = 11.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = tint
+            )
+            Text(unit, style = MaterialTheme.typography.labelMedium, color = p.textSecondary, fontSize = 11.sp)
+        }
     }
 }

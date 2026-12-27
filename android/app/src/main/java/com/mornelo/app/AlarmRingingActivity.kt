@@ -53,6 +53,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,7 +86,9 @@ import com.mornelo.app.ui.components.AuroraGlassBackdrop
 import com.mornelo.app.ui.components.BackdropStyle
 import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.update.AppUpdater
+import com.mornelo.app.ui.theme.AppearancePrefs
 import com.mornelo.app.ui.theme.LocalMorneloPalette
+import com.mornelo.app.ui.theme.LocalUiStyleConfig
 import com.mornelo.app.ui.theme.MorneloTheme
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -124,6 +127,9 @@ class AlarmRingingActivity : ComponentActivity() {
             val backdropStyle = remember(nonce) {
                 BackdropStyle.fromKey(AppUpdater.loadBackdropStyle(this))
             }
+            val uiStyle = remember(nonce) {
+                AppearancePrefs.load(this)
+            }
 
             LaunchedEffect(state.settings.themeStyle.isDark) {
                 val style = if (state.settings.themeStyle.isDark) {
@@ -135,6 +141,7 @@ class AlarmRingingActivity : ComponentActivity() {
             }
 
             MorneloTheme(themeStyle = state.settings.themeStyle) {
+                CompositionLocalProvider(LocalUiStyleConfig provides uiStyle) {
                 RingingScreen(
                     label = alarm.label.ifBlank { "Morning sunrise" },
                     backdropStyle = backdropStyle,
@@ -161,6 +168,7 @@ class AlarmRingingActivity : ComponentActivity() {
                         finish()
                     }
                 )
+                }
             }
         }
     }

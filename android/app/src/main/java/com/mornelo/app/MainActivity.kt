@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,7 +67,9 @@ import com.mornelo.app.ui.screens.HomeScreen
 import com.mornelo.app.ui.screens.SettingsScreen
 import com.mornelo.app.ui.screens.SleepScreen
 import com.mornelo.app.ui.screens.StatsScreen
+import com.mornelo.app.ui.theme.AppearancePrefs
 import com.mornelo.app.ui.theme.LocalMorneloPalette
+import com.mornelo.app.ui.theme.LocalUiStyleConfig
 import com.mornelo.app.ui.theme.MorneloTheme
 import kotlinx.coroutines.delay
 
@@ -96,6 +99,9 @@ class MainActivity : ComponentActivity() {
             var showUpdatePrompt by remember { mutableStateOf(false) }
             var backdropStyle by remember {
                 mutableStateOf(BackdropStyle.fromKey(AppUpdater.loadBackdropStyle(this@MainActivity)))
+            }
+            var uiStyle by remember {
+                mutableStateOf(AppearancePrefs.load(this@MainActivity))
             }
 
             LaunchedEffect(Unit) {
@@ -141,6 +147,7 @@ class MainActivity : ComponentActivity() {
             }
 
             MorneloTheme(themeStyle = state.settings.themeStyle) {
+                CompositionLocalProvider(LocalUiStyleConfig provides uiStyle) {
                 val p = LocalMorneloPalette.current
                 Box(modifier = Modifier.fillMaxSize()) {
                     AuroraGlassBackdrop(style = backdropStyle)
@@ -209,9 +216,14 @@ class MainActivity : ComponentActivity() {
                                 MorneloTab.SETTINGS -> SettingsScreen(
                                     settings = state.settings,
                                     backdropStyle = backdropStyle,
+                                    uiStyle = uiStyle,
                                     onSelectBackdrop = { style ->
                                         backdropStyle = style
                                         AppUpdater.saveBackdropStyle(this@MainActivity, style.key)
+                                    },
+                                    onUpdateUiStyle = { nextStyle ->
+                                        uiStyle = nextStyle
+                                        AppearancePrefs.save(this@MainActivity, nextStyle)
                                     },
                                     onUpdateSettings = { next ->
                                         state = state.copy(settings = next)
@@ -309,6 +321,7 @@ class MainActivity : ComponentActivity() {
                             } else null
                         )
                     }
+                }
                 }
             }
         }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -66,8 +67,12 @@ import com.mornelo.app.ui.components.AlarmCard
 import com.mornelo.app.ui.components.NextAlarmHeroCard
 import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.ui.theme.LocalMorneloPalette
+import com.mornelo.app.ui.theme.LocalUiStyleConfig
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,9 +86,11 @@ fun HomeScreen(
     onDeleteAlarm: (Long) -> Unit
 ) {
     val p = LocalMorneloPalette.current
+    val cfg = LocalUiStyleConfig.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
+    var liveClockText by remember { mutableStateOf("") }
     var needsExact by remember { mutableStateOf(!AlarmScheduler.canScheduleExact(context)) }
     var needsFullScreen by remember { mutableStateOf(!AlarmScheduler.canUseFullScreenIntent(context)) }
     var permBannerDismissed by remember { mutableStateOf(false) }
@@ -115,25 +122,70 @@ fun HomeScreen(
         visible = true
     }
 
+    LaunchedEffect(state.settings.use24Hour, cfg.showLiveClock) {
+        if (!cfg.showLiveClock) return@LaunchedEffect
+        val fmt = SimpleDateFormat(if (state.settings.use24Hour) "HH:mm" else "h:mm a", Locale.getDefault())
+        while (true) {
+            liveClockText = fmt.format(Date())
+            delay(15_000L)
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 160.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(modifier = Modifier.padding(top = 8.dp)) {
-                Text(
-                    text = "MORNELO",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = p.peach,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = greeting,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = p.textPrimary
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "MORNELO",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 11.sp,
+                        letterSpacing = 1.6.sp,
+                        color = p.peach,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = greeting,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = p.textPrimary
+                    )
+                }
+                if (cfg.showLiveClock && liveClockText.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(p.glassSurface.copy(alpha = 0.78f))
+                            .border(0.8.dp, p.glassBorderTop.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(p.peach)
+                        )
+                        Text(
+                            text = liveClockText,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = p.textPrimary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
         }
 
