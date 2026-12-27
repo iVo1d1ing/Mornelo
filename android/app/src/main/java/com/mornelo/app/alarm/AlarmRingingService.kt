@@ -137,6 +137,7 @@ class AlarmRingingService : Service() {
 
         soundPlayer.playLooping(
             preset = alarm.sound,
+            customUri = alarm.customSoundUri,
             fadeInSeconds = if (isTest) 3 else alarm.fadeInSeconds,
             alarmStream = true
         )

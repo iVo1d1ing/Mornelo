@@ -50,6 +50,7 @@ object MorneloStorage {
         list.sortWith(compareBy({ it.hour * 60 + it.minute }, { it.id }))
         val updated = state.copy(nextAlarmId = nextId, alarms = list)
         save(context, updated)
+        CustomSoundStore.cleanupUnused(context, updated)
         AlarmScheduler.syncAlarm(context, assigned)
         return updated
     }
@@ -66,6 +67,7 @@ object MorneloStorage {
         AlarmScheduler.cancelAlarm(context, id)
         val updated = state.copy(alarms = state.alarms.filterNot { it.id == id })
         save(context, updated)
+        CustomSoundStore.cleanupUnused(context, updated)
         return updated
     }
 }

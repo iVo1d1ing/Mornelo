@@ -933,7 +933,7 @@ fun AlarmCard(
 
                 val metaParts = buildList {
                     add(alarm.repeatSummary())
-                    add(alarm.sound.displayName)
+                    add(alarm.soundDisplayName())
                     if (alarm.mission != MissionKind.NONE) add(alarm.mission.displayName)
                 }
                 Text(
@@ -954,11 +954,12 @@ fun AlarmCard(
 fun MiniBadge(
     text: String,
     tint: Color,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    modifier: Modifier = Modifier
 ) {
     val p = LocalMorneloPalette.current
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(999.dp))
             .background(tint.copy(alpha = if (p.isDark) 0.16f else 0.13f))
             .border(0.8.dp, tint.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
@@ -980,7 +981,8 @@ fun MiniBadge(
             style = MaterialTheme.typography.labelMedium,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
