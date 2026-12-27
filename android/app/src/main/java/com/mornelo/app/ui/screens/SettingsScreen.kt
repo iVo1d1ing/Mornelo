@@ -1,10 +1,5 @@
 package com.mornelo.app.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,10 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
@@ -37,9 +31,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,7 +47,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mornelo.app.bridge.AppSettings
@@ -88,8 +78,6 @@ fun SettingsScreen(
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
-    var showTokenBox by remember { mutableStateOf(false) }
-    var tokenInput by remember { mutableStateOf(AppUpdater.loadSavedToken(context)) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -117,107 +105,30 @@ fun SettingsScreen(
         item {
             GlassCard(cornerRadius = 28) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(p.peachSoft),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(p.peachSoft),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdate,
-                                contentDescription = null,
-                                tint = p.peach,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Column {
-                            Text("App Updates", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
-                            Text(
-                                "Installed: v$currentVersion",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = p.textMuted
-                            )
-                        }
-                    }
-
-                    TextButton(onClick = { showTokenBox = !showTokenBox }) {
                         Icon(
-                            imageVector = Icons.Rounded.Key,
-                            contentDescription = "Optional token",
-                            tint = if (tokenInput.isNotBlank()) p.mint else p.textMuted,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (tokenInput.isNotBlank()) "Token set" else "Token",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (tokenInput.isNotBlank()) p.mint else p.textMuted
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = p.peach,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                }
-
-                AnimatedVisibility(
-                    visible = showTokenBox,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(top = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Column {
+                        Text("App Updates", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                         Text(
-                            "Optional read-only GitHub token (only needed while the repo is private). Stored locally on this device.",
+                            "Installed: v$currentVersion",
                             style = MaterialTheme.typography.labelMedium,
                             color = p.textMuted
                         )
-                        OutlinedTextField(
-                            value = tokenInput,
-                            onValueChange = { tokenInput = it },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            placeholder = { Text("github_pat_...") },
-                            shape = RoundedCornerShape(18.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = p.peach,
-                                unfocusedBorderColor = p.glassBorderTop.copy(alpha = 0.25f),
-                                focusedTextColor = p.textPrimary,
-                                unfocusedTextColor = p.textPrimary,
-                                cursorColor = p.peach
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    tokenInput = ""
-                                    AppUpdater.saveToken(context, "")
-                                    statusNotice = "Saved token cleared."
-                                },
-                                shape = RoundedCornerShape(999.dp)
-                            ) {
-                                Text("Clear", color = p.textSecondary)
-                            }
-                            Button(
-                                onClick = {
-                                    AppUpdater.saveToken(context, tokenInput)
-                                    showTokenBox = false
-                                    statusNotice = "Token saved locally."
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = p.mint, contentColor = p.onPeach)
-                            ) {
-                                Text("Save token", fontWeight = FontWeight.Bold)
-                            }
-                        }
                     }
                 }
 
@@ -231,7 +142,7 @@ fun SettingsScreen(
                             statusNotice = null
                             downloadedApk = null
                             scope.launch {
-                                val res = AppUpdater.checkForUpdates(context, tokenInput)
+                                val res = AppUpdater.checkForUpdates(context)
                                 updateResult = res
                                 checking = false
                             }
@@ -258,7 +169,6 @@ fun SettingsScreen(
                     }
                 }
 
-                // Result panel
                 updateResult?.let { res ->
                     Spacer(modifier = Modifier.height(14.dp))
                     val badgeColor = when (res.status) {
@@ -354,10 +264,8 @@ fun SettingsScreen(
                                             val result = AppUpdater.downloadApk(
                                                 context = context,
                                                 apkUrl = res.apkUrl,
-                                                apkApiUrl = res.apkApiUrl,
                                                 apkName = res.apkName,
                                                 expectedSizeBytes = res.apkSizeBytes,
-                                                tokenOverride = tokenInput,
                                                 onProgress = { prog -> downloadProgress = prog }
                                             )
                                             downloading = false

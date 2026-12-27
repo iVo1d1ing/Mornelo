@@ -20,34 +20,16 @@ object AppUpdater {
     const val REPO_NAME = "Mornelo"
     const val RELEASES_PAGE_URL = "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
     private const val RELEASES_API_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=10"
-    private const val PREFS_NAME = "mornelo_updater_prefs"
-    private const val KEY_GITHUB_TOKEN = "github_ro_token"
 
     fun currentVersionName(context: Context): String {
         return runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            info.versionName ?: "0.3.0"
-        }.getOrDefault("0.3.0")
+            info.versionName ?: "0.4.1-alpha"
+        }.getOrDefault("0.4.1-alpha")
     }
 
-    fun loadSavedToken(context: Context): String {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_GITHUB_TOKEN, "") ?: ""
-    }
-
-    fun saveToken(context: Context, token: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_GITHUB_TOKEN, token.trim())
-            .apply()
-    }
-
-    suspend fun checkForUpdates(
-        context: Context,
-        tokenOverride: String? = null
-    ): UpdateCheckResult = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdates(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {
         val current = currentVersionName(context)
-        val token = (tokenOverride ?: loadSavedToken(context)).trim()
         try {
             val conn = (URL(RELEASES_API_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -55,9 +37,6 @@ object AppUpdater {
                 readTimeout = 15_000
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "Mornelo/$current")
-                if (token.isNotEmpty()) {
-                    setRequestProperty("Authorization", "Bearer $token")
-                }
             }
             val code = conn.responseCode
             val body = runCatching {
@@ -74,13 +53,7 @@ object AppUpdater {
                     status = "error",
                     currentVersion = current,
                     htmlUrl = RELEASES_PAGE_URL,
-                    message = "Repo is private or has no accessible releases. Make it public on GitHub or add a read-only token below."
-                )
-                401 -> UpdateCheckResult(
-                    status = "error",
-                    currentVersion = current,
-                    htmlUrl = RELEASES_PAGE_URL,
-                    message = "GitHub token was rejected (401). Check or clear the token below."
+                    message = "No published releases found on GitHub yet."
                 )
                 403, 429 -> UpdateCheckResult(
                     status = "error",
@@ -106,16 +79,13 @@ object AppUpdater {
     }
 
     /**
-     * Streams the release APK safely into cache/updates/, handling GitHub redirects
-     * without forwarding Authorization headers across origins.
+     * Streams the release APK safely into cache/updates/ and validates the APK header.
      */
     suspend fun downloadApk(
         context: Context,
         apkUrl: String,
-        apkApiUrl: String,
         apkName: String,
         expectedSizeBytes: Long,
-        tokenOverride: String? = null,
         onProgress: (Float) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
@@ -123,14 +93,8 @@ object AppUpdater {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val target = File(dir, safeName)
             val temp = File(dir, "$safeName.part")
-            val token = (tokenOverride ?: loadSavedToken(context)).trim()
 
-            val targetUrl = if (token.isNotEmpty() && apkUrl.contains("github.com") && apkUrl.contains("/releases/download/") && apkApiUrl.isNotBlank()) {
-                apkApiUrl
-            } else {
-                apkUrl
-            }
-            var currentUrl = URL(targetUrl)
+            var currentUrl = URL(apkUrl)
             var conn: HttpURLConnection? = null
             var hops = 0
             while (hops < 6) {
@@ -140,10 +104,6 @@ object AppUpdater {
                     readTimeout = 30_000
                     setRequestProperty("Accept", "application/octet-stream")
                     setRequestProperty("User-Agent", "Mornelo/${currentVersionName(context)}")
-                    // Only attach Authorization on the original GitHub API/origin host.
-                    if (token.isNotEmpty() && (currentUrl.host == "api.github.com" || currentUrl.host == "github.com")) {
-                        setRequestProperty("Authorization", "Bearer $token")
-                    }
                 }
                 val code = next.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {
