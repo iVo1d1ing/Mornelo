@@ -44,11 +44,11 @@
 > **Try the alpha build right now** (no Play Store account needed):
 
 1. Open the [**Releases page**](https://github.com/iVo1d1ing/Mornelo/releases/latest) on your Android phone.
-2. Download **`Mornelo-v0.2.0-alpha-debug.apk`**.
+2. Download **`Mornelo-v0.3.0-alpha-debug.apk`**.
 3. Open the file and allow installation from your browser/files app if prompted.
 4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the lock-screen wake-up screen!
 
-*(Or via USB debugging: `adb install -r Mornelo-v0.2.0-alpha-debug.apk`)*
+*(Or via USB debugging: `adb install -r Mornelo-v0.3.0-alpha-debug.apk`)*
 
 ---
 
@@ -58,7 +58,8 @@
 |---|---|---|
 | **Glass UI** | 4 iOS-style glass themes | *Liquid Glass*, *Sunset Glass*, *Aurora Mint*, and *Frost Light* with frosted specular borders & live drifting aurora orbs |
 | **Fluid Motion** | Spring & wheel animations | Press-scale squish, floating pill dock, staggered card entrance, rolling time digits, and AM/PM segmented slider |
-| **Rust Engine** | `mornelo-core` | Exact scheduling, repeat bitmasks, DST/timezone-offset countdowns, mission engine, and streak tracking |
+| **In-App Updates** | Direct GitHub Releases updater | Check for new releases, download with live progress, and launch Android's installer right from **Settings** |
+| **Rust Engine** | `mornelo-core` | Exact scheduling, repeat bitmasks, DST/timezone-offset countdowns, mission engine, update checker, and streak tracking |
 | **Reliable Alarms** | `AlarmManager.setAlarmClock()` | Rings over the lock screen via foreground service and automatically reschedules after reboot |
 | **Gentle Wake-Up** | Gradual fade-in & chimes | 5 built-in harmonic chimes (`Dawn Chime`, `Soft Bell`, `Warm Marimba`, `Morning Bird`, `Lo-Fi Glow`) with `0s–90s` fade-in |
 | **Wake Missions** | Beat the snooze habit | `Slide to wake`, `Easy math`, `Medium math`, `Morning phrase` typing, or `15 gentle shakes` |

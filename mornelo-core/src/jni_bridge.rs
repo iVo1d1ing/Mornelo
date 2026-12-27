@@ -2,6 +2,7 @@ use crate::alarm::MissionKind;
 use crate::missions::{generate_mission, verify_mission, MissionChallenge};
 use crate::schedule::{find_next_alarm, local_epoch_day, next_trigger_utc_ms, snooze_trigger_utc_ms};
 use crate::store::MorneloState;
+use crate::updater::evaluate_releases_json;
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
@@ -132,5 +133,19 @@ pub extern "system" fn Java_com_mornelo_app_bridge_MorneloCoreBridge_recentDaysJ
     let day = local_epoch_day(now_utc_ms, tz_offset_seconds);
     let dots = state.streak.recent_7_days(day);
     let json = serde_json::to_string(&dots).unwrap_or_else(|_| "[]".to_string());
+    make_str(&mut env, &json)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mornelo_app_bridge_MorneloCoreBridge_evaluateReleasesJson(
+    mut env: JNIEnv,
+    _class: JClass,
+    current_version: JString,
+    releases_json: JString,
+) -> jstring {
+    let cur = read_str(&mut env, &current_version);
+    let raw = read_str(&mut env, &releases_json);
+    let result = evaluate_releases_json(&cur, &raw);
+    let json = serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string());
     make_str(&mut env, &json)
 }

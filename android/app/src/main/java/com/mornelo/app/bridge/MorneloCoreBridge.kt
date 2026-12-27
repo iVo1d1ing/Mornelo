@@ -26,6 +26,7 @@ object MorneloCoreBridge {
     external fun verifyMission(challengeJson: String, userInput: String): Boolean
     external fun recordWakeupJson(stateJson: String, nowUtcMs: Long, tzOffsetSeconds: Int): String
     external fun recentDaysJson(stateJson: String, nowUtcMs: Long, tzOffsetSeconds: Int): String
+    external fun evaluateReleasesJson(currentVersion: String, releasesJson: String): String
 
     fun currentTzOffsetSeconds(nowUtcMs: Long = System.currentTimeMillis()): Int {
         return TimeZone.getDefault().getOffset(nowUtcMs) / 1000
@@ -66,6 +67,11 @@ object MorneloCoreBridge {
 
     fun recent7Days(state: MorneloState, nowUtcMs: Long = System.currentTimeMillis()): List<DayDot> {
         val raw = recentDaysJson(json.encodeToString(state), nowUtcMs, currentTzOffsetSeconds(nowUtcMs))
+        return json.decodeFromString(raw)
+    }
+
+    fun evaluateReleases(currentVersion: String, releasesJson: String): UpdateCheckResult {
+        val raw = evaluateReleasesJson(currentVersion, releasesJson)
         return json.decodeFromString(raw)
     }
 }

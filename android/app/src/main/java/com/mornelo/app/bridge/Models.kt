@@ -128,3 +128,19 @@ data class DayDot(
     @SerialName("iso_date") val isoDate: String,
     val completed: Boolean
 )
+
+@Serializable
+data class UpdateCheckResult(
+    val status: String,
+    @SerialName("current_version") val currentVersion: String = "",
+    @SerialName("latest_tag") val latestTag: String = "",
+    @SerialName("release_name") val releaseName: String = "",
+    @SerialName("release_notes") val releaseNotes: String = "",
+    @SerialName("is_prerelease") val isPrerelease: Boolean = false,
+    @SerialName("apk_name") val apkName: String = "",
+    @SerialName("apk_url") val apkUrl: String = "",
+    @SerialName("apk_api_url") val apkApiUrl: String = "",
+    @SerialName("apk_size_bytes") val apkSizeBytes: Long = 0L,
+    @SerialName("html_url") val htmlUrl: String = "",
+    val message: String = ""
+)
