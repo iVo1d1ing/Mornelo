@@ -715,7 +715,8 @@ fun DayPickerRow(
 fun FloatingPillNav(
     selectedTab: MorneloTab,
     onSelect: (MorneloTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showUpdateBadge: Boolean = false
 ) {
     val p = LocalMorneloPalette.current
     val dockShape = RoundedCornerShape(999.dp)
@@ -784,12 +785,23 @@ fun FloatingPillNav(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.label,
-                        tint = fg,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = fg,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        if (showUpdateBadge && tab == MorneloTab.SETTINGS) {
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = 3.dp, y = (-2).dp)
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(p.peach)
+                            )
+                        }
+                    }
                     if (selected) {
                         Text(
                             text = tab.label,

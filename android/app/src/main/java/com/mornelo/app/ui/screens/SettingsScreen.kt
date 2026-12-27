@@ -72,6 +72,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
 
     val currentVersion = remember { AppUpdater.currentVersionName(context) }
+    var autoCheck by remember { mutableStateOf(AppUpdater.isAutoCheckEnabled(context)) }
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
@@ -131,6 +132,18 @@ fun SettingsScreen(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                SettingToggleRow(
+                    title = "Auto-check on launch",
+                    subtitle = if (autoCheck) "Asks to update or leave it when a release drops" else "Only check manually below",
+                    checked = autoCheck,
+                    onCheckedChange = { enabled ->
+                        autoCheck = enabled
+                        AppUpdater.setAutoCheckEnabled(context, enabled)
+                    }
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 

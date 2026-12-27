@@ -50,10 +50,13 @@ import com.mornelo.app.alarm.SoundPlayer
 import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MorneloCoreBridge
 import com.mornelo.app.bridge.SoundPreset
+import com.mornelo.app.bridge.UpdateCheckResult
 import com.mornelo.app.ui.components.AuroraGlassBackdrop
 import com.mornelo.app.ui.components.FloatingPillNav
 import com.mornelo.app.ui.components.MorneloTab
+import com.mornelo.app.ui.components.UpdatePromptSheet
 import com.mornelo.app.ui.components.iosPressScale
+import com.mornelo.app.update.AppUpdater
 import com.mornelo.app.ui.screens.AlarmEditorSheet
 import com.mornelo.app.ui.screens.HomeScreen
 import com.mornelo.app.ui.screens.SettingsScreen
@@ -85,9 +88,24 @@ class MainActivity : ComponentActivity() {
             var editingAlarm by remember { mutableStateOf<Alarm?>(null) }
             var ambientSound by remember { mutableStateOf<SoundPreset?>(null) }
             var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+            var availableUpdate by remember { mutableStateOf<UpdateCheckResult?>(null) }
+            var showUpdatePrompt by remember { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
                 AlarmScheduler.rescheduleAll(this@MainActivity)
+                if (AppUpdater.isAutoCheckEnabled(this@MainActivity)) {
+                    delay(1200L)
+                    val res = AppUpdater.checkForUpdates(this@MainActivity)
+                    if (res.status == "update_available") {
+                        availableUpdate = res
+                        if (AppUpdater.getSkippedTag(this@MainActivity) != res.latestTag) {
+                            showUpdatePrompt = true
+                        }
+                    }
+                }
+            }
+
+            LaunchedEffect(Unit) {
                 while (true) {
                     delay(15_000L)
                     nowMs = System.currentTimeMillis()
@@ -216,11 +234,25 @@ class MainActivity : ComponentActivity() {
                         FloatingPillNav(
                             selectedTab = selectedTab,
                             onSelect = { selectedTab = it },
+                            showUpdateBadge = availableUpdate != null,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
                                 .padding(bottom = 16.dp)
                         )
+                    }
+
+                    if (showUpdatePrompt) {
+                        availableUpdate?.let { update ->
+                            UpdatePromptSheet(
+                                update = update,
+                                onLeaveIt = {
+                                    AppUpdater.skipTag(this@MainActivity, update.latestTag)
+                                    showUpdatePrompt = false
+                                },
+                                onDismissSheet = { showUpdatePrompt = false }
+                            )
+                        }
                     }
 
                     editingAlarm?.let { target ->

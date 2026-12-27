@@ -20,12 +20,39 @@ object AppUpdater {
     const val REPO_NAME = "Mornelo"
     const val RELEASES_PAGE_URL = "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
     private const val RELEASES_API_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=10"
+    private const val PREFS_NAME = "mornelo_updater_prefs"
+    private const val KEY_AUTO_CHECK = "auto_check_updates"
+    private const val KEY_SKIPPED_TAG = "skipped_version_tag"
+
+    fun isAutoCheckEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_CHECK, true)
+    }
+
+    fun setAutoCheckEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_CHECK, enabled)
+            .apply()
+    }
+
+    fun getSkippedTag(context: Context): String {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_SKIPPED_TAG, "") ?: ""
+    }
+
+    fun skipTag(context: Context, tag: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SKIPPED_TAG, tag.trim())
+            .apply()
+    }
 
     fun currentVersionName(context: Context): String {
         return runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            info.versionName ?: "0.4.1-alpha"
-        }.getOrDefault("0.4.1-alpha")
+            info.versionName ?: "0.5.0-alpha"
+        }.getOrDefault("0.5.0-alpha")
     }
 
     suspend fun checkForUpdates(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {
