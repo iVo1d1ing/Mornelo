@@ -66,8 +66,7 @@ fun HomeScreen(
     nextAlarm: NextAlarmInfo?,
     onToggleAlarm: (Long, Boolean) -> Unit,
     onEditAlarm: (Alarm) -> Unit,
-    onDeleteAlarm: (Long) -> Unit,
-    onCreateAlarm: () -> Unit
+    onDeleteAlarm: (Long) -> Unit
 ) {
     val p = LocalMorneloPalette.current
     val haptic = LocalHapticFeedback.current
@@ -109,21 +108,21 @@ fun HomeScreen(
             }
         }
 
-        item {
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(spring(stiffness = Spring.StiffnessLow)) +
-                    slideInVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessLow)) { 36 }
-            ) {
-                NextAlarmHeroCard(
-                    nextAlarm = nextAlarm,
-                    alarm = nextAlarmObj,
-                    use24Hour = state.settings.use24Hour,
-                    streakDays = state.streak.currentStreak,
-                    onClick = {
-                        if (nextAlarmObj != null) onEditAlarm(nextAlarmObj) else onCreateAlarm()
-                    }
-                )
+        if (nextAlarm != null && nextAlarmObj != null) {
+            item {
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = fadeIn(spring(stiffness = Spring.StiffnessLow)) +
+                        slideInVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessLow)) { 36 }
+                ) {
+                    NextAlarmHeroCard(
+                        nextAlarm = nextAlarm,
+                        alarm = nextAlarmObj,
+                        use24Hour = state.settings.use24Hour,
+                        streakDays = state.streak.currentStreak,
+                        onClick = { onEditAlarm(nextAlarmObj) }
+                    )
+                }
             }
         }
 
