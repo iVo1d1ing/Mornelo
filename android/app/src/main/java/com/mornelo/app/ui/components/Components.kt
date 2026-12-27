@@ -889,28 +889,33 @@ fun FloatingPillNav(
                         }
 
                         var released = false
-                        while (!released) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) {
-                                released = true
-                            } else {
-                                val x = change.position.x
-                                dragCenterX = x.coerceIn(sw / 2f, w - sw / 2f)
-                                val idx = (x / sw).toInt().coerceIn(0, tabCount - 1)
-                                if (idx != lastIdx) {
-                                    lastIdx = idx
-                                    previewIndex = idx
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        try {
+                            while (!released) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || !change.pressed) {
+                                    released = true
+                                } else {
+                                    val x = change.position.x
+                                    dragCenterX = x.coerceIn(sw / 2f, w - sw / 2f)
+                                    val idx = (x / sw).toInt().coerceIn(0, tabCount - 1)
+                                    if (idx != lastIdx) {
+                                        lastIdx = idx
+                                        previewIndex = idx
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    change.consume()
                                 }
-                                change.consume()
                             }
+                        } finally {
+                            isHolding = false
                         }
 
-                        isHolding = false
-                        val target = tabs[previewIndex]
-                        if (target != selectedTab) {
-                            onSelect(target)
+                        if (released) {
+                            val target = tabs[previewIndex]
+                            if (target != selectedTab) {
+                                onSelect(target)
+                            }
                         }
                     }
                 }

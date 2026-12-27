@@ -37,11 +37,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +57,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mornelo.app.alarm.ActiveRing
 import com.mornelo.app.alarm.AlarmScheduler
 import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MorneloState
@@ -69,15 +74,31 @@ import java.util.Calendar
 fun HomeScreen(
     state: MorneloState,
     nextAlarm: NextAlarmInfo?,
+    activeRing: ActiveRing?,
+    onOpenRinging: () -> Unit,
     onToggleAlarm: (Long, Boolean) -> Unit,
     onEditAlarm: (Alarm) -> Unit,
     onDeleteAlarm: (Long) -> Unit
 ) {
     val p = LocalMorneloPalette.current
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
-    val needsExact = !AlarmScheduler.canScheduleExact(context)
-    val needsFullScreen = !AlarmScheduler.canUseFullScreenIntent(context)
+    var needsExact by remember { mutableStateOf(!AlarmScheduler.canScheduleExact(context)) }
+    var needsFullScreen by remember { mutableStateOf(!AlarmScheduler.canUseFullScreenIntent(context)) }
+    var permBannerDismissed by remember { mutableStateOf(false) }
+
+    // Re-check alarm permissions whenever the user returns from Android Settings.
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                needsExact = !AlarmScheduler.canScheduleExact(context)
+                needsFullScreen = !AlarmScheduler.canUseFullScreenIntent(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val hourNow = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = when (hourNow) {
         in 5..11 -> "Good morning"
@@ -116,7 +137,49 @@ fun HomeScreen(
             }
         }
 
-        if (needsExact || needsFullScreen) {
+        if (activeRing != null) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(p.peach.copy(alpha = 0.20f))
+                        .border(1.5.dp, p.peach.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                        .clickable(onClick = onOpenRinging)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NotificationsActive,
+                        contentDescription = null,
+                        tint = p.peach,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${activeRing.label} is ringing",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = p.textPrimary
+                        )
+                        Text(
+                            text = if (activeRing.hasMission) "Tap to solve & turn off" else "Tap to open alarm screen",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.textSecondary
+                        )
+                    }
+                    Button(
+                        onClick = onOpenRinging,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach)
+                    ) {
+                        Text("Open", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        if (activeRing == null && !permBannerDismissed && (needsExact || needsFullScreen)) {
             item {
                 Column(
                     modifier = Modifier
@@ -128,20 +191,29 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = p.butter,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "Allow alarm permissions",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = p.butter
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                tint = p.butter,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Allow alarm permissions",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = p.butter
+                            )
+                        }
+                        TextButton(onClick = { permBannerDismissed = true }) {
+                            Text("Later", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     Text(
                         text = "Android needs exact alarm & full-screen permission so Mornelo rings reliably on time.",

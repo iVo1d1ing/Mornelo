@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,11 +123,21 @@ class MainActivity : ComponentActivity() {
                 onDispose { soundPlayer.stop() }
             }
 
+            val activeRing by AlarmRingingService.activeRing.collectAsState()
             val nextAlarm = remember(state, nowMs) {
                 MorneloCoreBridge.findNextAlarm(state, nowMs)
             }
             val recentDays = remember(state, nowMs) {
                 MorneloCoreBridge.recent7Days(state, nowMs)
+            }
+
+            LaunchedEffect(state.settings.themeStyle.isDark) {
+                val style = if (state.settings.themeStyle.isDark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
 
             MorneloTheme(themeStyle = state.settings.themeStyle) {
@@ -159,6 +171,8 @@ class MainActivity : ComponentActivity() {
                                 MorneloTab.ALARMS -> HomeScreen(
                                     state = state,
                                     nextAlarm = nextAlarm,
+                                    activeRing = activeRing,
+                                    onOpenRinging = { AlarmRingingService.openRingingScreen(this@MainActivity) },
                                     onToggleAlarm = { id, enabled ->
                                         state = MorneloStorage.toggleAlarm(this@MainActivity, state, id, enabled)
                                         nowMs = System.currentTimeMillis()
@@ -297,6 +311,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (AlarmRingingService.activeRing.value != null) {
+            AlarmRingingService.openRingingScreen(this)
         }
     }
 }

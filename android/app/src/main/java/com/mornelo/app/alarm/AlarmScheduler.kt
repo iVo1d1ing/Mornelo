@@ -34,27 +34,40 @@ object AlarmScheduler {
 
     fun openExactAlarmSettings(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching {
+            val opened = runCatching {
                 context.startActivity(
                     Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                         data = Uri.parse("package:${context.packageName}")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                 )
-            }
+            }.isSuccess
+            if (!opened) openAppDetailsSettings(context)
         }
     }
 
     fun openFullScreenIntentSettings(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            runCatching {
+            val opened = runCatching {
                 context.startActivity(
                     Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
                         data = Uri.parse("package:${context.packageName}")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                 )
-            }
+            }.isSuccess
+            if (!opened) openAppDetailsSettings(context)
+        }
+    }
+
+    private fun openAppDetailsSettings(context: Context) {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
         }
     }
 
@@ -87,7 +100,9 @@ object AlarmScheduler {
     fun cancelAlarm(context: Context, alarmId: Long) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         listOf(alarmId.toInt(), SNOOZE_OFFSET + alarmId.toInt()).forEach { reqCode ->
-            val intent = Intent(context, AlarmReceiver::class.java)
+            val intent = Intent(context, AlarmReceiver::class.java).apply {
+                action = "com.mornelo.app.ACTION_FIRE_ALARM_$reqCode"
+            }
             val pi = PendingIntent.getBroadcast(
                 context,
                 reqCode,

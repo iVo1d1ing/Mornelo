@@ -19,7 +19,19 @@ import androidx.core.app.NotificationCompat
 import com.mornelo.app.AlarmRingingActivity
 import com.mornelo.app.R
 import com.mornelo.app.bridge.Alarm
+import com.mornelo.app.bridge.MissionKind
 import com.mornelo.app.bridge.SoundPreset
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class ActiveRing(
+    val alarmId: Long,
+    val snoozesRemaining: Int,
+    val isTest: Boolean,
+    val label: String,
+    val hasMission: Boolean
+)
 
 class AlarmRingingService : Service() {
     companion object {
@@ -29,8 +41,32 @@ class AlarmRingingService : Service() {
         const val ACTION_STOP = "com.mornelo.app.ACTION_STOP_ALARM"
         const val ACTION_SNOOZE = "com.mornelo.app.ACTION_SNOOZE_ALARM"
 
+        private val _activeRing = MutableStateFlow<ActiveRing?>(null)
+        val activeRing: StateFlow<ActiveRing?> = _activeRing.asStateFlow()
+
         fun stop(context: Context) {
+            // Clear synchronously so MainActivity.onResume() won't bounce back to a just-stopped alarm.
+            _activeRing.value = null
             context.stopService(Intent(context, AlarmRingingService::class.java))
+        }
+
+        fun openRingingScreen(context: Context) {
+            val ring = _activeRing.value ?: return
+            runCatching {
+                val ringIntent = Intent(context, AlarmRingingActivity::class.java).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                    putExtra(AlarmScheduler.EXTRA_ALARM_ID, ring.alarmId)
+                    putExtra(AlarmScheduler.EXTRA_SNOOZE_REMAINING, ring.snoozesRemaining)
+                    putExtra(AlarmScheduler.EXTRA_IS_TEST, ring.isTest)
+                }
+                context.startActivity(ringIntent)
+            }.onFailure {
+                Log.w(TAG, "Unable to open AlarmRingingActivity", it)
+            }
         }
     }
 
@@ -56,20 +92,32 @@ class AlarmRingingService : Service() {
             label = if (isTest) "Test wake-up" else "Morning sunrise",
             sound = SoundPreset.DAWN_CHIME,
             fadeInSeconds = 8,
-            vibrate = true
+            vibrate = true,
+            mission = MissionKind.MATH_EASY
         )
 
         if (action == ACTION_STOP) {
+            _activeRing.value = null
             stopSelf()
             return START_NOT_STICKY
         }
         if (action == ACTION_SNOOZE) {
+            _activeRing.value = null
             if (!isTest && alarm.id > 0L && snoozesRemaining > 0) {
                 AlarmScheduler.scheduleSnooze(this, alarm.id, alarm.snoozeMinutes, snoozesRemaining - 1)
             }
             stopSelf()
             return START_NOT_STICKY
         }
+
+        val hasMission = alarm.mission != MissionKind.NONE && !isTest
+        _activeRing.value = ActiveRing(
+            alarmId = alarm.id,
+            snoozesRemaining = snoozesRemaining,
+            isTest = isTest,
+            label = alarm.label.ifBlank { "Morning sunrise" },
+            hasMission = hasMission
+        )
 
         // Keep CPU awake for the duration of the ringing alarm (released in onDestroy).
         runCatching {
@@ -125,6 +173,7 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        _activeRing.value = null
         soundPlayer.stop()
         vibrator?.cancel()
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -188,10 +237,11 @@ class AlarmRingingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val hasMission = alarm.mission != MissionKind.NONE && !isTest
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(alarm.label.ifBlank { "Morning sunrise" })
-            .setContentText("Good morning — tap to wake up")
+            .setContentText(if (hasMission) "Tap to solve your wake-up mission & stop" else "Good morning — tap to wake up")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -199,7 +249,12 @@ class AlarmRingingService : Service() {
             .setAutoCancel(false)
             .setFullScreenIntent(fullScreenPending, true)
             .setContentIntent(fullScreenPending)
-            .addAction(0, "Dismiss", stopPending)
+
+        if (hasMission) {
+            builder.addAction(0, "Solve to stop", fullScreenPending)
+        } else {
+            builder.addAction(0, "Dismiss", stopPending)
+        }
 
         if (snoozesRemaining > 0) {
             val snoozeIntent = Intent(this, AlarmRingingService::class.java).apply {
