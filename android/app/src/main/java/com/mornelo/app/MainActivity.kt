@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 AlarmScheduler.rescheduleAll(this@MainActivity)
+                AppUpdater.cleanupCache(this@MainActivity)
                 if (AppUpdater.isAutoCheckEnabled(this@MainActivity)) {
                     delay(1200L)
                     val res = AppUpdater.checkForUpdates(this@MainActivity)

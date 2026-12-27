@@ -20,6 +20,7 @@ object AppUpdater {
     const val REPO_NAME = "Mornelo"
     const val RELEASES_PAGE_URL = "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
     private const val RELEASES_API_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=30"
+    private const val MAX_CACHE_BYTES = 45L * 1024L * 1024L // Safety margin under 50 MB ceiling
     private const val PREFS_NAME = "mornelo_updater_prefs"
     private const val KEY_AUTO_CHECK = "auto_check_updates"
     private const val KEY_SKIPPED_TAG = "skipped_version_tag"
@@ -66,6 +67,34 @@ object AppUpdater {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             info.versionName ?: "0.5.0-alpha"
         }.getOrDefault("0.5.0-alpha")
+    }
+
+    /**
+     * Silently clears leftover installer APKs and keeps total app cache strictly under 45 MB
+     * (safely below the 50 MB ceiling including minor Android overhead).
+     */
+    suspend fun cleanupCache(context: Context) = withContext(Dispatchers.IO) {
+        runCatching {
+            val updatesDir = File(context.cacheDir, "updates")
+            if (updatesDir.exists()) {
+                updatesDir.listFiles()?.forEach { file -> file.deleteRecursively() }
+            }
+            trimDirToLimit(context.cacheDir, 35L * 1024L * 1024L)
+            context.externalCacheDir?.let { ext ->
+                trimDirToLimit(ext, 10L * 1024L * 1024L)
+            }
+        }
+    }
+
+    private fun trimDirToLimit(root: File, maxBytes: Long) {
+        val files = root.walkBottomUp().filter { it.isFile }.toList()
+        var total = files.sumOf { it.length() }
+        if (total <= maxBytes) return
+        files.sortedBy { it.lastModified() }.forEach { file ->
+            if (total <= maxBytes) return@forEach
+            val len = file.length()
+            if (file.delete()) total -= len
+        }
     }
 
     suspend fun checkForUpdates(context: Context): UpdateCheckResult = withContext(Dispatchers.IO) {
@@ -135,8 +164,9 @@ object AppUpdater {
         runCatching {
             val safeName = apkName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "mornelo-update.apk" }
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-            // Remove older cached APKs so updates never point to a stale file or waste storage.
-            dir.listFiles()?.forEach { old -> if (old.name != safeName && old.name != "$safeName.part") old.delete() }
+            // Keep only one active download in cache so updates never accumulate past ~15 MB.
+            dir.listFiles()?.forEach { old -> old.deleteRecursively() }
+            trimDirToLimit(context.cacheDir, MAX_CACHE_BYTES / 2L)
             val target = File(dir, safeName)
             val temp = File(dir, "$safeName.part")
 
