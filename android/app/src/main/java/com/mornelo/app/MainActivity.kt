@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
 
-            MorneloTheme(themeStyle = state.settings.themeStyle) {
+            MorneloTheme(themeStyle = state.settings.themeStyle, accentTint = uiStyle.accentTint) {
                 CompositionLocalProvider(LocalUiStyleConfig provides uiStyle) {
                 val p = LocalMorneloPalette.current
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -198,6 +198,9 @@ class MainActivity : ComponentActivity() {
 
                                 MorneloTab.SLEEP -> SleepScreen(
                                     activeSound = ambientSound,
+                                    nextAlarmTime = nextAlarm?.let { info ->
+                                        state.alarms.find { it.id == info.alarmId }?.let { it.hour to it.minute }
+                                    },
                                     onStartSound = { preset ->
                                         ambientSound = preset
                                         soundPlayer.playLooping(preset, fadeInSeconds = 2, alarmStream = false)
@@ -292,7 +295,7 @@ class MainActivity : ComponentActivity() {
                     editingAlarm?.let { target ->
                         AlarmEditorSheet(
                             initial = target,
-                            initialUse24Hour = state.settings.use24Hour,
+                            initialUse24Hour = false,
                             onDismiss = {
                                 soundPlayer.stop()
                                 editingAlarm = null

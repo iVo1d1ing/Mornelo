@@ -8,6 +8,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -15,15 +16,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +41,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -45,8 +52,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -60,22 +70,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import com.mornelo.app.alarm.AlarmRingingService
 import com.mornelo.app.alarm.AlarmScheduler
 import com.mornelo.app.alarm.MorneloStorage
@@ -140,12 +158,12 @@ class AlarmRingingActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
 
-            MorneloTheme(themeStyle = state.settings.themeStyle) {
+            MorneloTheme(themeStyle = state.settings.themeStyle, accentTint = uiStyle.accentTint) {
                 CompositionLocalProvider(LocalUiStyleConfig provides uiStyle) {
                 RingingScreen(
                     label = alarm.label.ifBlank { "Morning sunrise" },
                     backdropStyle = backdropStyle,
-                    use24Hour = state.settings.use24Hour,
+                    use24Hour = false,
                     challengeKind = challenge.kind,
                     prompt = challenge.prompt,
                     targetCount = challenge.targetCount,
@@ -156,6 +174,10 @@ class AlarmRingingActivity : ComponentActivity() {
                         if (!isTest) {
                             val updated = MorneloCoreBridge.recordWakeup(state)
                             MorneloStorage.save(this, updated)
+                            if (uiStyle.wakeUpCheckEnabled && alarm.id > 0L) {
+                                AlarmScheduler.scheduleWakeupCheck(this, alarm.id, alarm.label)
+                                Toast.makeText(this, "Wake-up check in 5 min", Toast.LENGTH_SHORT).show()
+                            }
                         }
                         AlarmRingingService.stop(this)
                         finish()
@@ -362,15 +384,7 @@ private fun RingingScreen(
                 val btnIx = remember { MutableInteractionSource() }
                 when (challengeKind) {
                     MissionKind.NONE -> {
-                        Button(
-                            onClick = onDismiss,
-                            interactionSource = btnIx,
-                            shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach),
-                            modifier = Modifier.fillMaxWidth().height(56.dp).iosPressScale(btnIx, 0.95f)
-                        ) {
-                            Text("Wake up", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        }
+                        SlideToWakeBar(onUnlocked = onDismiss)
                     }
 
                     MissionKind.SHAKE -> {
@@ -447,7 +461,7 @@ private fun RingingScreen(
                 if (backBlockedHint) {
                     Text(
                         text = if (challengeKind == MissionKind.NONE) {
-                            "Tap Wake up or Snooze to turn off the alarm."
+                            "Slide to wake or tap Snooze to turn off the alarm."
                         } else {
                             "Finish the wake-up mission to turn off the alarm."
                         },
@@ -468,6 +482,144 @@ private fun RingingScreen(
                 }
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun SlideToWakeBar(onUnlocked: () -> Unit) {
+    val p = LocalMorneloPalette.current
+    val cfg = LocalUiStyleConfig.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+
+    val thumbSizeDp = 54.dp
+    val padDp = 5.dp
+    var trackWidthPx by remember { mutableIntStateOf(0) }
+    val thumbSizePx = with(density) { thumbSizeDp.toPx() }
+    val padPx = with(density) { padDp.toPx() }
+    val maxOffsetPx = (trackWidthPx - thumbSizePx - padPx * 2f).coerceAtLeast(1f)
+    val offsetX = remember { Animatable(0f) }
+    var unlocked by remember { mutableStateOf(false) }
+
+    val shimmerTransition = rememberInfiniteTransition(label = "slideShimmer")
+    val shimmerPhase = if (cfg.fluidAnimations) {
+        shimmerTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "chevronPhase"
+        ).value
+    } else {
+        1.5f
+    }
+
+    val progress = (offsetX.value / maxOffsetPx).coerceIn(0f, 1f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .onSizeChanged { trackWidthPx = it.width }
+            .clip(RoundedCornerShape(999.dp))
+            .background(p.pill.copy(alpha = 0.85f))
+            .border(1.dp, p.glassBorderTop.copy(alpha = 0.40f), RoundedCornerShape(999.dp)),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        if (progress > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction = (progress * 0.85f + 0.15f).coerceAtMost(1f))
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(p.peach.copy(alpha = 0.16f + progress * 0.24f))
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(start = 34.dp)
+                .alpha((1f - progress * 1.4f).coerceIn(0f, 1f)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "Slide to wake",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = p.textPrimary.copy(alpha = 0.85f)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            repeat(3) { idx ->
+                val dist = kotlin.math.abs(shimmerPhase - idx)
+                val alpha = (1f - dist * 0.55f).coerceIn(0.22f, 1f)
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = p.peach.copy(alpha = alpha),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .padding(start = padDp)
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .size(thumbSizeDp)
+                .clip(CircleShape)
+                .background(p.peach)
+                .border(1.2.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), CircleShape)
+                .pointerInput(maxOffsetPx, unlocked) {
+                    if (unlocked) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (offsetX.value >= maxOffsetPx * 0.82f) {
+                                unlocked = true
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                scope.launch {
+                                    offsetX.animateTo(
+                                        maxOffsetPx,
+                                        spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessHigh)
+                                    )
+                                    onUnlocked()
+                                }
+                            } else {
+                                scope.launch {
+                                    offsetX.animateTo(
+                                        0f,
+                                        spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)
+                                    )
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                offsetX.animateTo(
+                                    0f,
+                                    spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)
+                                )
+                            }
+                        }
+                    ) { change, dragAmount ->
+                        change.consume()
+                        val next = (offsetX.value + dragAmount).coerceIn(0f, maxOffsetPx)
+                        scope.launch { offsetX.snapTo(next) }
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Slide to wake",
+                tint = p.onPeach,
+                modifier = Modifier.size(28.dp)
+            )
         }
     }
 }

@@ -23,8 +23,8 @@ android {
         applicationId = "com.mornelo.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.8.0-alpha"
+        versionCode = 15
+        versionName = "0.9.0-alpha"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

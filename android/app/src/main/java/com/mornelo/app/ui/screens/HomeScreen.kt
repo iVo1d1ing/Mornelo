@@ -124,7 +124,7 @@ fun HomeScreen(
 
     LaunchedEffect(state.settings.use24Hour, cfg.showLiveClock) {
         if (!cfg.showLiveClock) return@LaunchedEffect
-        val fmt = SimpleDateFormat(if (state.settings.use24Hour) "HH:mm" else "h:mm a", Locale.getDefault())
+        val fmt = SimpleDateFormat("h:mm a", Locale.getDefault())
         while (true) {
             liveClockText = fmt.format(Date())
             delay(15_000L)
@@ -306,7 +306,7 @@ fun HomeScreen(
                     NextAlarmHeroCard(
                         nextAlarm = nextAlarm,
                         alarm = nextAlarmObj,
-                        use24Hour = state.settings.use24Hour,
+                        use24Hour = false,
                         streakDays = state.streak.currentStreak,
                         onClick = null
                     )
@@ -349,7 +349,7 @@ fun HomeScreen(
             ) {
                 AlarmCard(
                     alarm = alarm,
-                    use24Hour = state.settings.use24Hour,
+                    use24Hour = false,
                     onToggle = { enabled -> onToggleAlarm(alarm.id, enabled) },
                     onClick = { onEditAlarm(alarm) },
                     onLongClick = {
@@ -362,7 +362,7 @@ fun HomeScreen(
     }
 
     actionTarget?.let { target ->
-        val (digits, period) = target.displayTime(state.settings.use24Hour)
+        val (digits, period) = target.displayTime(false)
         ModalBottomSheet(
             onDismissRequest = { actionTarget = null },
             containerColor = p.backgroundElevated,

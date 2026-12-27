@@ -28,7 +28,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mornelo.app.bridge.SoundPreset
+import com.mornelo.app.bridge.to12Hour
 import com.mornelo.app.ui.components.GlassCard
 import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.ui.theme.LocalMorneloPalette
@@ -68,6 +72,7 @@ import kotlin.math.sin
 @Composable
 fun SleepScreen(
     activeSound: SoundPreset?,
+    nextAlarmTime: Pair<Int, Int>? = null,
     onStartSound: (SoundPreset) -> Unit,
     onStopSound: () -> Unit
 ) {
@@ -76,6 +81,9 @@ fun SleepScreen(
     var totalSeconds by remember { mutableIntStateOf(20 * 60) }
     var remainingSeconds by remember { mutableIntStateOf(20 * 60) }
     var timerRunning by remember { mutableStateOf(false) }
+    var wakeMinutesOfDay by remember(nextAlarmTime) {
+        mutableIntStateOf(nextAlarmTime?.let { (h, m) -> h * 60 + m } ?: (7 * 60))
+    }
 
     val isPlaying = timerRunning || activeSound != null
     val spinAngle by if (isPlaying && cfg.fluidAnimations) {
@@ -293,6 +301,15 @@ fun SleepScreen(
         }
 
         item {
+            SleepCycleCard(
+                wakeMinutesOfDay = wakeMinutesOfDay,
+                onAdjustWake = { delta ->
+                    wakeMinutesOfDay = ((wakeMinutesOfDay + delta) % 1440 + 1440) % 1440
+                }
+            )
+        }
+
+        item {
             Text(
                 text = "Ambient Chimes",
                 style = MaterialTheme.typography.titleMedium,
@@ -341,6 +358,140 @@ fun SleepScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepCycleCard(
+    wakeMinutesOfDay: Int,
+    onAdjustWake: (Int) -> Unit
+) {
+    val p = LocalMorneloPalette.current
+    val formatAmPm: (Int) -> String = { minsRaw ->
+        val norm = ((minsRaw % 1440) + 1440) % 1440
+        val (h12, isPm) = to12Hour(norm / 60)
+        "%d:%02d %s".format(h12, norm % 60, if (isPm) "PM" else "AM")
+    }
+
+    GlassCard(cornerRadius = 28) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bedtime,
+                    contentDescription = null,
+                    tint = p.lavender,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column {
+                    Text("Sleep Cycle Calculator", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                    Text("90m cycles + 15m to fall asleep", style = MaterialTheme.typography.labelMedium, color = p.textMuted, fontSize = 11.sp)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(p.pill.copy(alpha = 0.72f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Wake up at", style = MaterialTheme.typography.labelMedium, color = p.textSecondary)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val minusIx = remember { MutableInteractionSource() }
+                val plusIx = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .iosPressScale(minusIx, 0.88f)
+                        .clip(CircleShape)
+                        .background(p.glassSurface)
+                        .clickable(interactionSource = minusIx, indication = null) { onAdjustWake(-30) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Remove, contentDescription = "-30m", tint = p.textPrimary, modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    text = formatAmPm(wakeMinutesOfDay),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = p.peach,
+                    fontWeight = FontWeight.Bold
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .iosPressScale(plusIx, 0.88f)
+                        .clip(CircleShape)
+                        .background(p.glassSurface)
+                        .clickable(interactionSource = plusIx, indication = null) { onAdjustWake(30) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "+30m", tint = p.textPrimary, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                Triple(6, "9h · 6 cyc", false),
+                Triple(5, "7.5h · Best", true),
+                Triple(4, "6h · 4 cyc", false)
+            ).forEach { (cycles, caption, highlight) ->
+                val bedtime = wakeMinutesOfDay - (cycles * 90 + 15)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (highlight) p.peachSoft else p.pill.copy(alpha = 0.55f))
+                        .border(
+                            0.85.dp,
+                            if (highlight) p.peach.copy(alpha = 0.5f) else p.glassBorderTop.copy(alpha = 0.18f),
+                            RoundedCornerShape(18.dp)
+                        )
+                        .padding(vertical = 10.dp, horizontal = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = formatAmPm(bedtime),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        fontSize = 12.5.sp,
+                        color = if (highlight) p.peach else p.textPrimary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = caption,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 10.sp,
+                        color = if (highlight) p.peach.copy(alpha = 0.85f) else p.textMuted,
+                        maxLines = 1
+                    )
                 }
             }
         }

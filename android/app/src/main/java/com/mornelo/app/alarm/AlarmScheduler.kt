@@ -18,7 +18,12 @@ object AlarmScheduler {
     const val EXTRA_ALARM_ID = "extra_alarm_id"
     const val EXTRA_SNOOZE_REMAINING = "extra_snooze_remaining"
     const val EXTRA_IS_TEST = "extra_is_test"
+    const val EXTRA_WAKEUP_LABEL = "extra_wakeup_label"
+    const val ACTION_WAKEUP_CHECK = "com.mornelo.app.ACTION_WAKEUP_CHECK"
+    const val ACTION_CONFIRM_AWAKE = "com.mornelo.app.ACTION_CONFIRM_AWAKE"
     private const val SNOOZE_OFFSET = 100_000
+    private const val WAKEUP_CHECK_REQ_CODE = 200_001
+    private const val WAKEUP_FOLLOWUP_REQ_CODE = 200_002
 
     fun canScheduleExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -90,6 +95,54 @@ object AlarmScheduler {
     fun scheduleSnooze(context: Context, alarmId: Long, snoozeMinutes: Int, snoozesRemaining: Int) {
         val triggerAtMs = MorneloCoreBridge.computeSnoozeMs(snoozeMinutes)
         scheduleExact(context, alarmId, SNOOZE_OFFSET + alarmId.toInt(), triggerAtMs, snoozesRemaining)
+    }
+
+    /** Schedules an anti-oversleep "Are you awake?" check 5 minutes after alarm dismissal. */
+    fun scheduleWakeupCheck(context: Context, alarmId: Long, label: String, delayMinutes: Int = 5) {
+        cancelWakeupCheck(context)
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val triggerAtMs = System.currentTimeMillis() + delayMinutes * 60_000L
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = ACTION_WAKEUP_CHECK
+            putExtra(EXTRA_ALARM_ID, alarmId)
+            putExtra(EXTRA_WAKEUP_LABEL, label)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            WAKEUP_CHECK_REQ_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+            Log.i(TAG, "Scheduled wake-up check in ${delayMinutes}m for alarm id=$alarmId")
+        }
+    }
+
+    /** Schedules a short gentle re-ring if the user doesn't tap "I'm awake!" within 2 minutes. */
+    fun scheduleWakeupFollowupRing(context: Context, alarmId: Long) {
+        val triggerAtMs = System.currentTimeMillis() + 2 * 60_000L
+        scheduleExact(context, alarmId, WAKEUP_FOLLOWUP_REQ_CODE, triggerAtMs, snoozesRemaining = 1)
+    }
+
+    fun cancelWakeupCheck(context: Context) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val checkPi = PendingIntent.getBroadcast(
+            context,
+            WAKEUP_CHECK_REQ_CODE,
+            Intent(context, AlarmReceiver::class.java).apply { action = ACTION_WAKEUP_CHECK },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        am.cancel(checkPi)
+        val followupPi = PendingIntent.getBroadcast(
+            context,
+            WAKEUP_FOLLOWUP_REQ_CODE,
+            Intent(context, AlarmReceiver::class.java).apply {
+                action = "com.mornelo.app.ACTION_FIRE_ALARM_$WAKEUP_FOLLOWUP_REQ_CODE"
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        am.cancel(followupPi)
     }
 
     fun rescheduleAll(context: Context) {

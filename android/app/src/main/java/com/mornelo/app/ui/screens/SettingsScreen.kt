@@ -22,9 +22,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -35,6 +46,11 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import com.mornelo.app.R
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,8 +82,11 @@ import com.mornelo.app.ui.components.BackdropStyle
 import com.mornelo.app.ui.components.GlassCard
 import com.mornelo.app.ui.components.MorneloPillToggle
 import com.mornelo.app.ui.components.iosPressScale
+import com.mornelo.app.ui.theme.AccentTint
 import com.mornelo.app.ui.theme.AlarmLayout
 import com.mornelo.app.ui.theme.BlurIntensity
+import com.mornelo.app.ui.theme.CornerRoundness
+import com.mornelo.app.ui.theme.DockLength
 import com.mornelo.app.ui.theme.GlassStyle
 import com.mornelo.app.ui.theme.HeroLayout
 import com.mornelo.app.ui.theme.LocalMorneloPalette
@@ -100,6 +119,8 @@ fun SettingsScreen(
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
     var studioExpanded by remember { mutableStateOf(false) }
+    var showDefaultSnoozeDialog by remember { mutableStateOf(false) }
+    var mascotTaps by remember { mutableStateOf(0) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -547,6 +568,79 @@ fun SettingsScreen(
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OptionRowHeader("Accent Color", uiStyle.accentTint.displayName)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            AccentTint.entries.forEach { tint ->
+                                val selected = uiStyle.accentTint == tint
+                                val swatchColor = if (p.isDark) (tint.darkColor ?: paletteFor(settings.themeStyle).peach) else (tint.lightColor ?: paletteFor(settings.themeStyle).peach)
+                                val swIx = remember { MutableInteractionSource() }
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .iosPressScale(swIx, 0.88f)
+                                        .clip(CircleShape)
+                                        .background(swatchColor)
+                                        .border(
+                                            width = if (selected) 2.5.dp else 1.dp,
+                                            color = if (selected) p.textPrimary else p.glassBorderTop.copy(alpha = 0.35f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable(interactionSource = swIx, indication = null) {
+                                            onUpdateUiStyle(uiStyle.copy(accentTint = tint))
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = tint.displayName,
+                                            tint = if (p.isDark) Color(0xFF141118) else Color.White,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OptionRowHeader("Card Roundness", uiStyle.cornerRoundness.displayName)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CornerRoundness.entries.forEach { cr ->
+                                StudioPillOption(
+                                    text = cr.displayName,
+                                    selected = uiStyle.cornerRoundness == cr,
+                                    onClick = { onUpdateUiStyle(uiStyle.copy(cornerRoundness = cr)) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OptionRowHeader("Bottom Slider Length", uiStyle.dockLength.displayName)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            DockLength.entries.forEach { dl ->
+                                StudioPillOption(
+                                    text = dl.displayName,
+                                    selected = uiStyle.dockLength == dl,
+                                    onClick = { onUpdateUiStyle(uiStyle.copy(dockLength = dl)) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(16.dp))
                         SettingToggleRow(
                             title = "Show live clock",
@@ -596,16 +690,16 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
                 SettingToggleRow(
-                    title = "Use 24-hour clock",
-                    subtitle = if (settings.use24Hour) "Showing 19:30 format" else "Showing 7:30 PM (AM / PM) format",
-                    checked = settings.use24Hour,
-                    onCheckedChange = { onUpdateSettings(settings.copy(use24Hour = it)) }
+                    title = "Wake-up check (5 min)",
+                    subtitle = "Asks \"I'm awake!\" after dismiss, or re-rings in 2 min",
+                    checked = uiStyle.wakeUpCheckEnabled,
+                    onCheckedChange = { onUpdateUiStyle(uiStyle.copy(wakeUpCheckEnabled = it)) }
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
                 OptionRowHeader("Default snooze", "${settings.defaultSnoozeMinutes} minutes")
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(5, 10, 15).forEach { mins ->
                         StudioPillOption(
                             text = "${mins}m",
@@ -614,6 +708,13 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    val isCustomDefault = settings.defaultSnoozeMinutes !in listOf(5, 10, 15)
+                    StudioPillOption(
+                        text = if (isCustomDefault) "${settings.defaultSnoozeMinutes}m" else "Custom",
+                        selected = isCustomDefault,
+                        onClick = { showDefaultSnoozeDialog = true },
+                        modifier = Modifier.weight(1.15f)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -658,17 +759,207 @@ fun SettingsScreen(
             }
         }
 
+        // Mochy-inspired poster About Mornelo card
         item {
-            GlassCard(cornerRadius = 26) {
-                Text("About Mornelo", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "v$currentVersion · Powered by mornelo-core (Rust) + Jetpack Compose.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = p.textMuted
-                )
+            GlassCard(cornerRadius = 30, modifier = Modifier.animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val mascotIx = remember { MutableInteractionSource() }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(92.dp)
+                            .iosPressScale(mascotIx, 0.90f)
+                            .clickable(interactionSource = mascotIx, indication = null) {
+                                mascotTaps++
+                                if (mascotTaps >= 5) {
+                                    mascotTaps = 0
+                                    Toast.makeText(context, "Good morning from Mornelo ☀", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(92.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(p.peach.copy(alpha = 0.28f), Color.Transparent)
+                                    )
+                                )
+                        )
+                        Image(
+                            painter = painterResource(id = R.drawable.mornelo_mascot),
+                            contentDescription = "Mornelo icon",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .border(1.4.dp, p.glassBorderTop.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Mornelo",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = p.textPrimary
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(p.peachSoft)
+                                .border(0.8.dp, p.peach.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "v$currentVersion",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = p.peach
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Gentle mornings. Powered by Rust.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.textSecondary
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Rust Core" to p.lavender, "Open Source" to p.mint, "No Ads" to p.peach).forEach { (tag, tint) ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(tint.copy(alpha = 0.14f))
+                                    .border(0.8.dp, tint.copy(alpha = 0.3f), RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = tag,
+                                    color = tint,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val repoIx = remember { MutableInteractionSource() }
+                        Button(
+                            onClick = { AppUpdater.openReleasePage(context, "https://github.com/iVo1d1ing/Mornelo") },
+                            interactionSource = repoIx,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = p.pill, contentColor = p.textPrimary),
+                            modifier = Modifier.weight(1f).height(44.dp).iosPressScale(repoIx, 0.95f)
+                        ) {
+                            Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("GitHub", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+
+                        val relIx = remember { MutableInteractionSource() }
+                        Button(
+                            onClick = { AppUpdater.openReleasePage(context, "https://github.com/iVo1d1ing/Mornelo/releases") },
+                            interactionSource = relIx,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = p.peachSoft, contentColor = p.peach),
+                            modifier = Modifier.weight(1f).height(44.dp).iosPressScale(relIx, 0.95f)
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Releases", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "MIT License · Built with Kotlin, Jetpack Compose & mornelo-core",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 10.sp,
+                        color = p.textMuted
+                    )
+                }
             }
         }
+    }
+
+    if (showDefaultSnoozeDialog) {
+        var raw by remember { mutableStateOf(settings.defaultSnoozeMinutes.toString()) }
+        val parsed = raw.toIntOrNull()?.takeIf { it in 1..30 }
+        AlertDialog(
+            onDismissRequest = { showDefaultSnoozeDialog = false },
+            containerColor = p.backgroundElevated,
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Custom default snooze", color = p.textPrimary, style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Pick any duration from 1 to 30 minutes.", color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        value = raw,
+                        onValueChange = { next -> raw = next.filter { it.isDigit() }.take(2) },
+                        singleLine = true,
+                        placeholder = { Text("e.g. 7 or 20") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                parsed?.let {
+                                    onUpdateSettings(settings.copy(defaultSnoozeMinutes = it))
+                                    showDefaultSnoozeDialog = false
+                                }
+                            }
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = p.peach,
+                            unfocusedBorderColor = p.glassBorderTop.copy(alpha = 0.3f),
+                            focusedTextColor = p.textPrimary,
+                            unfocusedTextColor = p.textPrimary,
+                            cursorColor = p.peach
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        parsed?.let {
+                            onUpdateSettings(settings.copy(defaultSnoozeMinutes = it))
+                            showDefaultSnoozeDialog = false
+                        }
+                    },
+                    enabled = parsed != null,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach)
+                ) {
+                    Text("Apply", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDefaultSnoozeDialog = false }) {
+                    Text("Cancel", color = p.textSecondary)
+                }
+            }
+        )
     }
 }
 

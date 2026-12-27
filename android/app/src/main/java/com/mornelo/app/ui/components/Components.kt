@@ -338,7 +338,7 @@ fun GlassCard(
 ) {
     val p = LocalMorneloPalette.current
     val cfg = LocalUiStyleConfig.current
-    val shape = RoundedCornerShape(cornerRadius.dp)
+    val shape = RoundedCornerShape((cornerRadius * cfg.cornerRoundness.scale).dp)
     val interaction = remember { MutableInteractionSource() }
     val hasClick = onClick != null || onLongClick != null
     val cardAlpha = when (cfg.glassStyle) {
@@ -472,7 +472,7 @@ fun NextAlarmHeroCard(
         return
     }
 
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape((32 * cfg.cornerRoundness.scale).dp)
     val interaction = remember { MutableInteractionSource() }
     val animate = cfg.fluidAnimations
     val bob by if (animate) {
@@ -813,7 +813,7 @@ fun AlarmCard(
         GlassStyle.OUTLINED -> if (p.isDark) 0.28f else 0.45f
     }
     val (digits, period) = alarm.displayTime(use24Hour)
-    val shape = RoundedCornerShape(if (isCompact) 22.dp else 26.dp)
+    val shape = RoundedCornerShape(((if (isCompact) 22 else 26) * cfg.cornerRoundness.scale).dp)
     val interaction = remember { MutableInteractionSource() }
 
     Box(
@@ -1171,7 +1171,7 @@ fun FloatingPillNav(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = cfg.dockLength.horizontalPaddingDp.dp)
             .scale(dockScale)
             .shadow(
                 elevation = if (isHolding) 24.dp else if (p.isDark) 18.dp else 16.dp,
@@ -1194,7 +1194,7 @@ fun FloatingPillNav(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 6.dp)
-                .height(52.dp)
+                .height(58.dp)
                 .onSizeChanged { trackWidthPx = it.width.toFloat() }
                 .pointerInput(selectedTab, tabCount) {
                     awaitEachGesture {

@@ -102,7 +102,6 @@ fun AlarmEditorSheet(
 
     var hour24 by remember(initial.id) { mutableIntStateOf(initial.hour) }
     var minute by remember(initial.id) { mutableIntStateOf(initial.minute) }
-    var use24Hour by remember(initial.id) { mutableStateOf(initialUse24Hour) }
     var label by remember(initial.id) { mutableStateOf(initial.label) }
     var repeatDays by remember(initial.id) { mutableIntStateOf(initial.repeatDays) }
     var sound by remember(initial.id) { mutableStateOf(initial.sound) }
@@ -113,6 +112,8 @@ fun AlarmEditorSheet(
     var lastSaved by remember(initial.id) { mutableStateOf(initial) }
     var showSavedBadge by remember(initial.id) { mutableStateOf(false) }
     var showQuickTypeDialog by remember(initial.id) { mutableStateOf(false) }
+    var showCustomSnoozeDialog by remember(initial.id) { mutableStateOf(false) }
+    val use24Hour = false
 
     val (hour12, isPm) = to12Hour(hour24)
 
@@ -223,11 +224,6 @@ fun AlarmEditorSheet(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    SelectPill(
-                        text = if (use24Hour) "24h" else "AM/PM",
-                        selected = true,
-                        onClick = { use24Hour = !use24Hour }
-                    )
                     if (onDelete != null && initial.id != 0L) {
                         IconButton(onClick = { onDelete(initial.id) }) {
                             Icon(
@@ -499,14 +495,24 @@ fun AlarmEditorSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Snooze", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
                     listOf(5, 10, 15).forEach { mins ->
                         SelectPill("${mins}m", snoozeMinutes == mins) { snoozeMinutes = mins }
                     }
+                    val isCustomSnooze = snoozeMinutes !in listOf(5, 10, 15)
+                    SelectPill(
+                        text = if (isCustomSnooze) "${snoozeMinutes}m" else "Custom",
+                        selected = isCustomSnooze,
+                        accentMint = true
+                    ) {
+                        showCustomSnoozeDialog = true
+                    }
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 MorneloPillToggle(checked = vibrate, onCheckedChange = { vibrate = it })
             }
 
@@ -563,6 +569,83 @@ fun AlarmEditorSheet(
             }
         )
     }
+
+    if (showCustomSnoozeDialog) {
+        CustomSnoozeDialog(
+            currentMinutes = snoozeMinutes,
+            onDismiss = { showCustomSnoozeDialog = false },
+            onApply = { mins ->
+                snoozeMinutes = mins
+                showCustomSnoozeDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun CustomSnoozeDialog(
+    currentMinutes: Int,
+    onDismiss: () -> Unit,
+    onApply: (Int) -> Unit
+) {
+    val p = LocalMorneloPalette.current
+    var raw by remember { mutableStateOf(currentMinutes.toString()) }
+    val parsed = raw.toIntOrNull()?.takeIf { it in 1..30 }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = p.backgroundElevated,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text("Custom snooze", color = p.textPrimary, style = MaterialTheme.typography.titleLarge)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Pick any duration from 1 to 30 minutes.",
+                    color = p.textSecondary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                OutlinedTextField(
+                    value = raw,
+                    onValueChange = { next -> raw = next.filter { it.isDigit() }.take(2) },
+                    singleLine = true,
+                    placeholder = { Text("e.g. 7 or 20") },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { parsed?.let(onApply) }
+                    ),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = p.peach,
+                        unfocusedBorderColor = p.glassBorderTop.copy(alpha = 0.3f),
+                        focusedTextColor = p.textPrimary,
+                        unfocusedTextColor = p.textPrimary,
+                        cursorColor = p.peach
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { parsed?.let(onApply) },
+                enabled = parsed != null,
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = p.peach, contentColor = p.onPeach)
+            ) {
+                Text("Apply", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = p.textSecondary)
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -49,11 +49,11 @@
 > **Official releases are published exclusively on GitHub Releases** (Android 8.0+, `arm64-v8a` / `armeabi-v7a` / `x86_64`).
 
 1. Open the [**Releases page**](https://github.com/iVo1d1ing/Mornelo/releases/latest) on your Android phone.
-2. Download **`Mornelo-v0.8.0-alpha-release.apk`** (`14.57 MB`).
+2. Download **`Mornelo-v0.9.0-alpha-release.apk`** (`14.6 MB`).
 3. Open the file and allow installation from your browser/files app if prompted.
 4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the wake-up screen!
 
-*(Or install via USB debugging: `adb install -r Mornelo-v0.8.0-alpha-release.apk`)*
+*(Or install via USB debugging: `adb install -r Mornelo-v0.9.0-alpha-release.apk`)*
 
 *(Tip: you can also track `https://github.com/iVo1d1ing/Mornelo` in **Obtainium**, or use Mornelo's built-in **Settings → App Updates** auto-checker!)*
 
@@ -65,9 +65,9 @@
 
 | | Feature | What it does |
 |---|---|---|
-| **Blur & Glass Studio** | Hardware blur & custom layouts | 4 themes + 4 backgrounds (*Minimal*, *Aurora*, *Starlight*, *Solid*), `Off`/`Soft`/`Deep` GPU blur (Android 12+ `RenderEffect`), *Glass*/*Matte*/*Outlined* cards, *Poster*/*Compact*/*Vinyl* alarm rows & *Dial*/*Minimal*/*Hidden* banner |
-| **Fast Time Picker** | Wheel, type, or 1-tap nap | Infinite iOS-style drum wheels with haptic snap, **Type** keypad (`630` → `6:30`, `1930` → `7:30 PM`), plus `+15m`/`+30m`/`+1h`/`+8h` & morning preset chips |
-| **Vinyl Sleep Player** | Spinning dial & equalizer | Lightweight Canvas groove-ring vinyl disc with sweep progress arc and animated 3-bar equalizer on active ambient chimes |
+| **Blur & Glass Studio** | Hardware blur & deep theming | 4 themes + custom accent colors, 4 backgrounds (*Minimal*, *Aurora*, *Starlight*, *Solid*), `Off`/`Soft`/`Deep` GPU blur, *Glass*/*Matte*/*Outlined* cards, *Poster*/*Compact*/*Vinyl* rows, card roundness & longer sliding dock (`Long`/`Classic`/`Compact`) |
+| **Fast Time Picker** | Wheel, type, or 1-tap nap | Infinite iOS-style drum wheels with haptic snap, **Type** keypad (`630` → `6:30`, `1930` → `7:30 PM`), custom snooze (`1–30m`), plus `+15m`/`+30m`/`+1h`/`+8h` & morning presets |
+| **Sleep & Wake Tools** | Vinyl player, cycles & wake check | Spinning vinyl timer with equalizer, **Sleep Cycle Calculator** (4–6 full 90m cycles), liquid-glass **Slide to wake** handle, and optional 5-minute **Wake-up check** |
 | **Fluid Motion** | iOS-style glass dock & springs | Tap-and-hold sliding glass bottom nav bar with haptic ticks, press-scale squish, staggered entrance, rolling digits & AM/PM slider |
 | **Quick Actions** | Hold to edit or delete & auto-save | Long-press any alarm card for haptic feedback + frosted-glass action sheet; edits to existing alarms save automatically |
 | **In-App Updates** | Auto-check & direct install | Checks GitHub Releases on launch with **Update now** / **Leave it** prompt and live download progress |
@@ -81,16 +81,16 @@
 
 ## Verify Your Download
 
-- **Latest APK (`Mornelo-v0.8.0-alpha-release.apk`) SHA-256:**
+- **Latest APK (`Mornelo-v0.9.0-alpha-release.apk`) SHA-256:**
   ```text
-  fc0fa92b4660cccf26781c39995882d11c4937efec310460a91fda938dea72dd
+  a3370825c978e666e96ff95bd7f3c5d104021e22913b6dc5acff928085b6cbcd
   ```
 - **Release signing certificate SHA-256:**
   ```text
   6C:D7:C7:B9:25:97:6F:2A:11:0C:BD:90:78:89:A1:B0:7B:47:AC:7E:13:AE:38:77:92:DF:14:B5:6E:FA:4C:76
   ```
-- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.8.0-alpha-release.apk -Algorithm SHA256`
-- Check on Linux / macOS: `sha256sum Mornelo-v0.8.0-alpha-release.apk`
+- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.9.0-alpha-release.apk -Algorithm SHA256`
+- Check on Linux / macOS: `sha256sum Mornelo-v0.9.0-alpha-release.apk`
 
 ---
 

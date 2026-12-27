@@ -1,5 +1,7 @@
 package com.mornelo.app.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -208,9 +210,27 @@ private val MorneloTypography = Typography(
 @Composable
 fun MorneloTheme(
     themeStyle: ThemeStyle,
+    accentTint: AccentTint = AccentTint.THEME,
     content: @Composable () -> Unit
 ) {
-    val palette = paletteFor(themeStyle)
+    val base = paletteFor(themeStyle)
+    val overrideAccent = if (base.isDark) accentTint.darkColor else accentTint.lightColor
+    val targetPeach = overrideAccent ?: base.peach
+    val animatedPeach = animateColorAsState(
+        targetValue = targetPeach,
+        animationSpec = tween(260),
+        label = "accentPeach"
+    ).value
+    val palette = if (overrideAccent != null) {
+        base.copy(
+            peach = animatedPeach,
+            peachSoft = animatedPeach.copy(alpha = if (base.isDark) 0.22f else 0.14f),
+            onPeach = if (base.isDark) Color(0xFF141118) else Color.White,
+            glassBorderBottom = animatedPeach.copy(alpha = if (base.isDark) 0.24f else 0.28f)
+        )
+    } else {
+        base.copy(peach = animatedPeach)
+    }
     val colorScheme = if (palette.isDark) {
         darkColorScheme(
             primary = palette.peach,
