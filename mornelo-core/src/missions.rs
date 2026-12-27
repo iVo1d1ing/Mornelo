@@ -97,8 +97,7 @@ pub fn verify_mission(challenge: &MissionChallenge, user_input: &str) -> bool {
         }
         MissionKind::Typing => {
             let normalize = |s: &str| {
-                s.trim()
-                    .split_whitespace()
+                s.split_whitespace()
                     .collect::<Vec<_>>()
                     .join(" ")
                     .to_lowercase()
