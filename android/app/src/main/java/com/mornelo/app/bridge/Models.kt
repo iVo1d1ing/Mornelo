@@ -50,12 +50,21 @@ data class Alarm(
     val enabled: Boolean = true,
     @SerialName("repeat_days") val repeatDays: Int = 0,
     val sound: SoundPreset = SoundPreset.DAWN_CHIME,
+    @SerialName("custom_sound_uri") val customSoundUri: String? = null,
+    @SerialName("custom_sound_name") val customSoundName: String? = null,
     @SerialName("fade_in_seconds") val fadeInSeconds: Int = 30,
     @SerialName("snooze_minutes") val snoozeMinutes: Int = 5,
     @SerialName("max_snoozes") val maxSnoozes: Int = 3,
     val vibrate: Boolean = true,
     val mission: MissionKind = MissionKind.NONE
 ) {
+    fun soundDisplayName(): String =
+        if (!customSoundUri.isNullOrBlank()) {
+            customSoundName?.trim()?.takeIf { it.isNotEmpty() } ?: "Custom sound"
+        } else {
+            sound.displayName
+        }
+
     fun repeatSummary(): String {
         val masked = repeatDays and 0x7F
         return when (masked) {

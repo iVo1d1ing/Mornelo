@@ -10,6 +10,7 @@ import android.os.Looper
 import android.util.Log
 import com.mornelo.app.R
 import com.mornelo.app.bridge.SoundPreset
+import java.io.File
 
 object SoundResources {
     fun resIdFor(preset: SoundPreset): Int = when (preset) {
@@ -27,13 +28,34 @@ class SoundPlayer(private val context: Context) {
     private var fadeRunnable: Runnable? = null
 
     fun playLooping(preset: SoundPreset, fadeInSeconds: Int, alarmStream: Boolean) {
+        playLooping(preset = preset, customUri = null, fadeInSeconds = fadeInSeconds, alarmStream = alarmStream)
+    }
+
+    fun playLooping(
+        preset: SoundPreset,
+        customUri: String?,
+        fadeInSeconds: Int,
+        alarmStream: Boolean
+    ) {
         stop()
-        val primaryUri = Uri.parse("android.resource://${context.packageName}/${SoundResources.resIdFor(preset)}")
+        val parsedCustom = customUri
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            ?.takeIf { uri ->
+                if (uri.scheme == "file") {
+                    uri.path?.let { File(it).exists() } ?: false
+                } else {
+                    true
+                }
+            }
+
+        val presetUri = Uri.parse("android.resource://${context.packageName}/${SoundResources.resIdFor(preset)}")
         val fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-        val player = createPreparedPlayer(primaryUri, alarmStream)
-            ?: fallbackUri?.let { createPreparedPlayer(it, alarmStream) }
+        val player = parsedCustom?.let { createPreparedPlayer(it, alarmStream, isCustom = true) }
+            ?: createPreparedPlayer(presetUri, alarmStream, isCustom = false)
+            ?: fallbackUri?.let { createPreparedPlayer(it, alarmStream, isCustom = true) }
             ?: return
 
         if (fadeInSeconds > 0) {
@@ -61,13 +83,16 @@ class SoundPlayer(private val context: Context) {
         mediaPlayer = player
     }
 
-    private fun createPreparedPlayer(uri: Uri, alarmStream: Boolean): MediaPlayer? {
+    private fun createPreparedPlayer(uri: Uri, alarmStream: Boolean, isCustom: Boolean): MediaPlayer? {
         return runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(if (alarmStream) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setContentType(
+                            if (isCustom) AudioAttributes.CONTENT_TYPE_MUSIC
+                            else AudioAttributes.CONTENT_TYPE_SONIFICATION
+                        )
                         .build()
                 )
                 setDataSource(context, uri)
@@ -79,9 +104,9 @@ class SoundPlayer(private val context: Context) {
         }.getOrNull()
     }
 
-    fun playPreview(preset: SoundPreset) {
-        playLooping(preset, fadeInSeconds = 0, alarmStream = false)
-        handler.postDelayed({ stop() }, 3600L)
+    fun playPreview(preset: SoundPreset, customUri: String? = null) {
+        playLooping(preset = preset, customUri = customUri, fadeInSeconds = 0, alarmStream = false)
+        handler.postDelayed({ stop() }, 5000L)
     }
 
     fun stop() {

@@ -1,5 +1,12 @@
 package com.mornelo.app.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,12 +35,17 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +66,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,13 +77,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.IntentCompat
+import com.mornelo.app.alarm.CustomSoundStore
 import com.mornelo.app.bridge.Alarm
 import com.mornelo.app.bridge.MissionKind
 import com.mornelo.app.bridge.SoundPreset
@@ -82,7 +99,10 @@ import com.mornelo.app.ui.components.GlassSegmentedAmPm
 import com.mornelo.app.ui.components.MorneloPillToggle
 import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.ui.theme.LocalMorneloPalette
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import kotlin.math.abs
 
@@ -92,12 +112,15 @@ fun AlarmEditorSheet(
     initial: Alarm,
     initialUse24Hour: Boolean,
     onDismiss: () -> Unit,
-    onPreviewSound: (SoundPreset) -> Unit,
+    onPreviewSound: (SoundPreset, String?) -> Unit,
+    onStopPreview: () -> Unit = {},
     onAutoSave: (Alarm) -> Unit = {},
     onSave: (Alarm) -> Unit,
     onDelete: ((Long) -> Unit)?
 ) {
     val p = LocalMorneloPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isEditingExisting = initial.id != 0L
 
@@ -106,6 +129,9 @@ fun AlarmEditorSheet(
     var label by remember(initial.id) { mutableStateOf(initial.label) }
     var repeatDays by remember(initial.id) { mutableIntStateOf(initial.repeatDays) }
     var sound by remember(initial.id) { mutableStateOf(initial.sound) }
+    var customSoundUri by remember(initial.id) { mutableStateOf(initial.customSoundUri) }
+    var customSoundName by remember(initial.id) { mutableStateOf(initial.customSoundName) }
+    var isImportingSound by remember(initial.id) { mutableStateOf(false) }
     var fadeIn by remember(initial.id) { mutableIntStateOf(initial.fadeInSeconds) }
     var snoozeMinutes by remember(initial.id) { mutableIntStateOf(initial.snoozeMinutes) }
     var vibrate by remember(initial.id) { mutableStateOf(initial.vibrate) }
@@ -116,6 +142,53 @@ fun AlarmEditorSheet(
     var showCustomSnoozeDialog by remember(initial.id) { mutableStateOf(false) }
     val use24Hour = false
 
+    val audioFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { pickedUri: Uri? ->
+        if (pickedUri == null) return@rememberLauncherForActivityResult
+        isImportingSound = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                CustomSoundStore.importFromDocumentUri(context, pickedUri)
+            }
+            isImportingSound = false
+            result.onSuccess { imported ->
+                val prevUri = customSoundUri
+                if (!isEditingExisting && prevUri != null && prevUri != initial.customSoundUri) {
+                    CustomSoundStore.deleteIfManaged(context, prevUri)
+                }
+                customSoundUri = imported.uri
+                customSoundName = imported.displayName
+                onPreviewSound(sound, imported.uri)
+            }.onFailure { err ->
+                Toast.makeText(
+                    context,
+                    err.message ?: "Couldn't use that audio file.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val ringtonePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val pickedUri = result.data?.let { data ->
+            IntentCompat.getParcelableExtra(data, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        }
+        if (pickedUri == null) return@rememberLauncherForActivityResult
+        val prevUri = customSoundUri
+        if (!isEditingExisting && prevUri != null && prevUri != initial.customSoundUri) {
+            CustomSoundStore.deleteIfManaged(context, prevUri)
+        }
+        val title = CustomSoundStore.resolveRingtoneTitle(context, pickedUri)
+        val uriStr = pickedUri.toString()
+        customSoundUri = uriStr
+        customSoundName = title
+        onPreviewSound(sound, uriStr)
+    }
+
     val (hour12, isPm) = to12Hour(hour24)
 
     fun buildUpdated(forceEnable: Boolean): Alarm = initial.copy(
@@ -125,11 +198,19 @@ fun AlarmEditorSheet(
         enabled = if (forceEnable) true else initial.enabled,
         repeatDays = repeatDays,
         sound = sound,
+        customSoundUri = customSoundUri,
+        customSoundName = if (!customSoundUri.isNullOrBlank()) customSoundName else null,
         fadeInSeconds = fadeIn,
         snoozeMinutes = snoozeMinutes,
         vibrate = vibrate,
         mission = mission
     )
+
+    fun discardUnsavedCustomSound() {
+        if (!isEditingExisting && customSoundUri != null && customSoundUri != initial.customSoundUri) {
+            CustomSoundStore.deleteIfManaged(context, customSoundUri)
+        }
+    }
 
     fun flushAndDismiss() {
         if (isEditingExisting) {
@@ -138,6 +219,8 @@ fun AlarmEditorSheet(
                 onAutoSave(snapshot)
                 lastSaved = snapshot
             }
+        } else {
+            discardUnsavedCustomSound()
         }
         onDismiss()
     }
@@ -407,12 +490,13 @@ fun AlarmEditorSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Wake-up sound", style = MaterialTheme.typography.titleMedium, color = p.textPrimary)
+                val usingCustomSound = !customSoundUri.isNullOrBlank()
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SoundPreset.entries.forEach { preset ->
-                        val selected = preset == sound
+                        val selected = !usingCustomSound && preset == sound
                         val interaction = remember { MutableInteractionSource() }
                         Row(
                             modifier = Modifier
@@ -425,8 +509,13 @@ fun AlarmEditorSheet(
                                     RoundedCornerShape(999.dp)
                                 )
                                 .clickable(interactionSource = interaction, indication = null) {
+                                    if (!isEditingExisting && customSoundUri != null && customSoundUri != initial.customSoundUri) {
+                                        CustomSoundStore.deleteIfManaged(context, customSoundUri)
+                                    }
                                     sound = preset
-                                    onPreviewSound(preset)
+                                    customSoundUri = null
+                                    customSoundName = null
+                                    onPreviewSound(preset, null)
                                 }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -445,6 +534,158 @@ fun AlarmEditorSheet(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
+                    }
+                }
+
+                if (usingCustomSound) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(p.peachSoft)
+                            .border(1.dp, p.peach, RoundedCornerShape(20.dp))
+                            .clickable { onPreviewSound(sound, customSoundUri) }
+                            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = p.peach,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = customSoundName?.takeIf { it.isNotBlank() } ?: "Custom sound",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = p.peach,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Tap to preview · falls back to ${sound.displayName}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = p.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = { onPreviewSound(sound, customSoundUri) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = "Preview custom sound",
+                                tint = p.peach,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                onStopPreview()
+                                if (!isEditingExisting && customSoundUri != initial.customSoundUri) {
+                                    CustomSoundStore.deleteIfManaged(context, customSoundUri)
+                                }
+                                customSoundUri = null
+                                customSoundName = null
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Remove custom sound",
+                                tint = p.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val fileIx = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .iosPressScale(fileIx, 0.94f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(p.pill)
+                            .border(1.dp, p.glassBorderTop.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                            .clickable(
+                                interactionSource = fileIx,
+                                indication = null,
+                                enabled = !isImportingSound
+                            ) {
+                                audioFilePicker.launch(arrayOf("audio/*"))
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isImportingSound) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = p.peach
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.AudioFile,
+                                contentDescription = null,
+                                tint = p.lavender,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isImportingSound) "Importing..." else "Audio file",
+                            color = p.textSecondary,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    val sysIx = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .iosPressScale(sysIx, 0.94f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(p.pill)
+                            .border(1.dp, p.glassBorderTop.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                            .clickable(interactionSource = sysIx, indication = null) {
+                                val existingUri = customSoundUri
+                                    ?.takeIf { it.startsWith("content://") }
+                                    ?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose alarm tone")
+                                    if (existingUri != null) {
+                                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+                                    }
+                                }
+                                ringtonePicker.launch(intent)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Notifications,
+                            contentDescription = null,
+                            tint = p.lavender,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "System tone",
+                            color = p.textSecondary,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -525,7 +766,10 @@ fun AlarmEditorSheet(
             ) {
                 if (!isEditingExisting) {
                     TextButton(
-                        onClick = onDismiss,
+                        onClick = {
+                            discardUnsavedCustomSound()
+                            onDismiss()
+                        },
                         modifier = Modifier.weight(1f).height(52.dp)
                     ) {
                         Text("Cancel", color = p.textSecondary, fontWeight = FontWeight.SemiBold)

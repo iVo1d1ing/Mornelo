@@ -109,6 +109,10 @@ pub struct Alarm {
     pub enabled: bool,
     pub repeat_days: u8,
     pub sound: SoundPreset,
+    #[serde(default)]
+    pub custom_sound_uri: Option<String>,
+    #[serde(default)]
+    pub custom_sound_name: Option<String>,
     pub fade_in_seconds: u16,
     pub snooze_minutes: u8,
     pub max_snoozes: u8,
@@ -134,7 +138,37 @@ impl Alarm {
         if self.fade_in_seconds > 180 {
             return Err("Fade-in must be 180 seconds or less.".to_string());
         }
+        if let Some(uri) = &self.custom_sound_uri {
+            if uri.trim().is_empty() {
+                return Err("Custom sound URI cannot be empty.".to_string());
+            }
+            if uri.len() > 2048 {
+                return Err("Custom sound URI is too long.".to_string());
+            }
+        }
+        if let Some(name) = &self.custom_sound_name {
+            if name.len() > 200 {
+                return Err("Custom sound name must be 200 characters or less.".to_string());
+            }
+        }
         Ok(())
+    }
+
+    pub fn sound_display_name(&self) -> String {
+        if self
+            .custom_sound_uri
+            .as_deref()
+            .is_some_and(|u| !u.trim().is_empty())
+        {
+            return self
+                .custom_sound_name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Custom sound")
+                .to_string();
+        }
+        self.sound.display_name().to_string()
     }
 
     pub fn formatted_time_24h(&self) -> String {
@@ -230,5 +264,59 @@ mod tests {
         let legacy = r#"{"dark_theme":true,"use_24_hour":false,"default_snooze_minutes":5,"default_fade_in_seconds":30}"#;
         let parsed: AppSettings = serde_json::from_str(legacy).unwrap();
         assert_eq!(parsed.theme_style, ThemeStyle::LiquidGlass);
+    }
+
+    #[test]
+    fn legacy_alarm_json_defaults_custom_sound() {
+        let legacy = r#"{
+            "id": 1,
+            "label": "Sunrise",
+            "hour": 7,
+            "minute": 0,
+            "enabled": true,
+            "repeat_days": 0,
+            "sound": "dawn_chime",
+            "fade_in_seconds": 30,
+            "snooze_minutes": 5,
+            "max_snoozes": 3,
+            "vibrate": true,
+            "mission": "none"
+        }"#;
+        let parsed: Alarm = serde_json::from_str(legacy).unwrap();
+        assert_eq!(parsed.custom_sound_uri, None);
+        assert_eq!(parsed.custom_sound_name, None);
+        assert_eq!(parsed.sound_display_name(), "Dawn Chime");
+        assert!(parsed.validate().is_ok());
+    }
+
+    #[test]
+    fn custom_sound_display_name_and_validation() {
+        let mut alarm = Alarm {
+            id: 1,
+            label: "Wake".to_string(),
+            hour: 7,
+            minute: 30,
+            enabled: true,
+            repeat_days: 0,
+            sound: SoundPreset::SoftBell,
+            custom_sound_uri: Some("file:///data/user/0/com.mornelo.app/files/custom_sounds/song.mp3".to_string()),
+            custom_sound_name: Some("Rainy Morning".to_string()),
+            fade_in_seconds: 15,
+            snooze_minutes: 5,
+            max_snoozes: 3,
+            vibrate: true,
+            mission: MissionKind::None,
+        };
+        assert_eq!(alarm.sound_display_name(), "Rainy Morning");
+        assert!(alarm.validate().is_ok());
+
+        alarm.custom_sound_name = None;
+        assert_eq!(alarm.sound_display_name(), "Custom sound");
+
+        alarm.custom_sound_uri = Some("   ".to_string());
+        assert!(alarm.validate().is_err());
+
+        alarm.custom_sound_uri = Some(format!("file:///{}", "a".repeat(2050)));
+        assert!(alarm.validate().is_err());
     }
 }

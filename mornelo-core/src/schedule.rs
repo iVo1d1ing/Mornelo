@@ -179,6 +179,8 @@ mod tests {
             enabled: true,
             repeat_days: repeat.0,
             sound: SoundPreset::DawnChime,
+            custom_sound_uri: None,
+            custom_sound_name: None,
             fade_in_seconds: 30,
             snooze_minutes: 5,
             max_snoozes: 3,
