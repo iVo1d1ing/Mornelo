@@ -7,7 +7,7 @@
 <h1>Mornelo</h1>
 
 <p><strong>Gentle mornings. Powered by Rust.</strong><br />
-<sub>A sleek, calm, and rock-solid Android alarm clock app — built with a pure Rust core and native Kotlin + Jetpack Compose UI.</sub></p>
+<sub>A free, open-source Android alarm clock app — built with a pure Rust core and native Kotlin + Jetpack Compose UI. No ads. No trackers.</sub></p>
 
 <p>
   <a href="https://github.com/iVo1d1ing/Mornelo/releases/latest">
@@ -15,6 +15,9 @@
   </a>
   <a href="https://github.com/iVo1d1ing/Mornelo/releases">
     <img src="https://img.shields.io/github/downloads/iVo1d1ing/Mornelo/total?style=for-the-badge&color=f8df95&labelColor=1e1e2e&logo=android" alt="Downloads" />
+  </a>
+  <a href="https://github.com/iVo1d1ing/Mornelo/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/iVo1d1ing/Mornelo/ci.yml?branch=main&style=for-the-badge&color=8cdad1&labelColor=1e1e2e&label=CI" alt="CI Status" />
   </a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-8cdad1?style=for-the-badge&labelColor=1e1e2e&logo=android&logoColor=8cdad1" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Rust-Core-c5b4fd?style=for-the-badge&labelColor=1e1e2e&logo=rust&logoColor=c5b4fd" alt="Rust Core" />
@@ -27,6 +30,8 @@
   <a href="https://github.com/iVo1d1ing/Mornelo/releases/latest"><strong>⬇ Download Latest APK</strong></a>
   &nbsp;·&nbsp;
   <a href="#features">Features</a>
+  &nbsp;·&nbsp;
+  <a href="#verify-your-download">Verify</a>
   &nbsp;·&nbsp;
   <a href="#architecture">Architecture</a>
   &nbsp;·&nbsp;
@@ -41,14 +46,18 @@
 
 ## Install
 
-> **Try the alpha build right now** (no Play Store account needed):
+> **Official releases are published exclusively on GitHub Releases** (Android 8.0+, `arm64-v8a` / `armeabi-v7a` / `x86_64`).
 
 1. Open the [**Releases page**](https://github.com/iVo1d1ing/Mornelo/releases/latest) on your Android phone.
-2. Download **`Mornelo-v0.6.1-alpha-release.apk`**.
+2. Download **`Mornelo-v0.6.1-alpha-release.apk`** (`14.51 MB`).
 3. Open the file and allow installation from your browser/files app if prompted.
-4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the lock-screen wake-up screen!
+4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the wake-up screen!
 
-*(Or via USB debugging: `adb install -r Mornelo-v0.6.1-alpha-release.apk`)*
+*(Or install via USB debugging: `adb install -r Mornelo-v0.6.1-alpha-release.apk`)*
+
+*(Tip: you can also track `https://github.com/iVo1d1ing/Mornelo` in **Obtainium**, or use Mornelo's built-in **Settings → App Updates** auto-checker!)*
+
+> **Note about Google Play Protect:** Because **Mornelo** is distributed directly from GitHub (outside Google Play) with a self-signed release key and supports optional direct in-app updates, Android may show a Play Protect warning on first install. You can audit the full source code in this repo, inspect CI builds, and verify the SHA-256 checksum below. See [SECURITY.md](SECURITY.md) for signing details.
 
 ---
 
@@ -56,14 +65,30 @@
 
 | | Feature | What it does |
 |---|---|---|
-| **Glass UI** | 4 iOS-style glass themes | *Liquid Glass*, *Sunset Glass*, *Aurora Mint*, and *Frost Light* with frosted specular borders & live drifting aurora orbs |
-| **Fluid Motion** | Spring & wheel animations | Press-scale squish, floating pill dock, staggered card entrance, rolling time digits, and AM/PM segmented slider |
-| **In-App Updates** | Direct GitHub Releases updater | Check for new releases, download with live progress, and launch Android's installer right from **Settings** |
-| **Rust Engine** | `mornelo-core` | Exact scheduling, repeat bitmasks, DST/timezone-offset countdowns, mission engine, update checker, and streak tracking |
+| **Glass UI** | 4 themes + 3 clean backgrounds | *Liquid Glass*, *Sunset Glass*, *Aurora Mint*, *Frost Light* paired with *Minimal*, *Starlight*, or *Solid* backgrounds |
+| **Fluid Motion** | iOS-style spring animations | Press-scale squish, floating pill nav, staggered card entrance, rolling time digits, and AM/PM segmented slider |
+| **Quick Actions** | Hold to edit or delete | Long-press any alarm card for haptic feedback + a frosted-glass action sheet |
+| **In-App Updates** | Auto-check & direct install | Checks GitHub Releases on launch with **Update now** / **Leave it** prompt and live download progress |
+| **Rust Engine** | `mornelo-core` | Exact scheduling, repeat bitmasks, DST/offset countdowns, mission engine, streak tracking, and update checker |
 | **Reliable Alarms** | `AlarmManager.setAlarmClock()` | Rings over the lock screen via foreground service and automatically reschedules after reboot |
 | **Gentle Wake-Up** | Gradual fade-in & chimes | 5 built-in harmonic chimes (`Dawn Chime`, `Soft Bell`, `Warm Marimba`, `Morning Bird`, `Lo-Fi Glow`) with `0s–90s` fade-in |
 | **Wake Missions** | Beat the snooze habit | `Slide to wake`, `Easy math`, `Medium math`, `Morning phrase` typing, or `15 gentle shakes` |
 | **Sleep & Rhythm** | Timer + 7-day streaks | Cozy circular countdown sleep timer with looping chimes and daily on-time wake-up streaks |
+
+---
+
+## Verify Your Download
+
+- **Latest APK (`Mornelo-v0.6.1-alpha-release.apk`) SHA-256:**
+  ```text
+  29041a43161f1039b5f848eedc9747b180b792bd900e7e4d0401fdfc0f2fb6a0
+  ```
+- **Release signing certificate SHA-256:**
+  ```text
+  6C:D7:C7:B9:25:97:6F:2A:11:0C:BD:90:78:89:A1:B0:7B:47:AC:7E:13:AE:38:77:92:DF:14:B5:6E:FA:4C:76
+  ```
+- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.6.1-alpha-release.apk -Algorithm SHA256`
+- Check on Linux / macOS: `sha256sum Mornelo-v0.6.1-alpha-release.apk`
 
 ---
 
@@ -75,20 +100,21 @@ flowchart LR
     UI --> SCHED["AlarmManager + BootReceiver"]
     SCHED --> SVC["AlarmRingingService (Fade-in + Vibrate)"]
     SVC --> RING["AlarmRingingActivity (Lock-Screen Missions)"]
-    CORE --> MODS["schedule · missions · streak · store"]
+    CORE --> MODS["schedule · missions · streak · updater · store"]
 ```
 
 ```text
 Mornelo/
-├── .github/workflows/ci.yml   # Runs Rust tests/clippy & builds debug APK
+├── .github/workflows/ci.yml   # Runs Rust tests/clippy & builds APK + SHA-256
 ├── assets/                    # Hero banner & 1024×1024 app icon masters
 ├── mornelo-core/              # Pure Rust library (zero Android dependency)
-│   └── src/                   # alarm · schedule · missions · streak · store · jni_bridge
+│   └── src/                   # alarm · schedule · missions · streak · updater · store · jni_bridge
 └── android/                   # Native Kotlin + Jetpack Compose Android app
     └── app/src/main/java/com/mornelo/app/
         ├── bridge/            # Models & MorneloCoreBridge (JNI)
         ├── alarm/             # Scheduler, receivers, foreground service, audio player
-        └── ui/                # Theme, pill components, and 4 screens + editor sheet
+        ├── update/            # GitHub Releases checker & safe APK downloader/installer
+        └── ui/                # Glass themes, spring components, 4 screens & sheets
 ```
 
 ---
@@ -107,48 +133,31 @@ Mornelo/
 
 ## Build from Source
 
-### Prerequisites
-- **Rust** (`stable`) + `cargo-ndk` + Android targets:
-  ```powershell
-  rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-  cargo install cargo-ndk
-  ```
-- **JDK 17** (`JAVA_HOME`)
-- **Android SDK** (API 35 & 36, Build Tools 35/36, Platform Tools) & **NDK `28.2.13676358`** (`ANDROID_HOME`, `ANDROID_NDK_HOME`)
+See [**CONTRIBUTING.md**](CONTRIBUTING.md) for the full setup guide. Quick summary:
 
-### 1. Test the Rust core
 ```powershell
+# 1. Test & lint Rust core
 cd mornelo-core
+cargo clippy --all-targets -- -D warnings
 cargo test
-```
 
-### 2. Compile Rust `.so` libraries for Android
-```powershell
-cd mornelo-core
+# 2. Build Android native libraries
 cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ..\android\app\src\main\jniLibs build --release
-```
 
-### 3. Build the Android APK
-```powershell
-cd android
+# 3. Build APK
+cd ..\android
 .\gradlew.bat assembleDebug
 ```
 
 ---
 
-## Contributing
+## Contributing & Security
 
-Check [**ROADMAP.md**](ROADMAP.md) to pick a task, then:
-
-```powershell
-git checkout -b feat/your-feature
-# make your changes & run `cargo test` inside mornelo-core/
-git push -u origin feat/your-feature
-```
-
-Open a Pull Request against `main` — GitHub Actions automatically verifies `mornelo-core` and builds the debug APK.
+- [**ROADMAP.md**](ROADMAP.md) — completed milestones & upcoming features
+- [**CONTRIBUTING.md**](CONTRIBUTING.md) — build instructions & PR guide
+- [**SECURITY.md**](SECURITY.md) — reporting vulnerabilities & release signing details
 
 <div align="center">
   <br />
-  <sub>Made for calmer mornings · <a href="LICENSE">MIT License</a></sub>
+  <sub>Open source · Zero ads · Zero trackers · <a href="LICENSE">MIT License</a></sub>
 </div>
