@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -64,6 +66,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -284,13 +287,14 @@ fun GlassCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NextAlarmHeroCard(
     nextAlarm: NextAlarmInfo?,
     alarm: Alarm?,
     use24Hour: Boolean,
     streakDays: Int,
-    onClick: () -> Unit
+    onClick: (() -> Unit)? = null
 ) {
     val p = LocalMorneloPalette.current
     val shape = RoundedCornerShape(34.dp)
@@ -321,7 +325,7 @@ fun NextAlarmHeroCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .iosPressScale(interaction, pressedScale = 0.97f)
+            .then(if (onClick != null) Modifier.iosPressScale(interaction, pressedScale = 0.97f) else Modifier)
             .shadow(
                 elevation = if (p.isDark) 16.dp else 18.dp,
                 shape = shape,
@@ -331,7 +335,13 @@ fun NextAlarmHeroCard(
             .clip(shape)
             .background(Brush.linearGradient(colors = listOf(p.heroStart, p.heroEnd)))
             .border(1.2.dp, borderBrush, shape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
     ) {
         Box(
             modifier = Modifier
@@ -346,9 +356,9 @@ fun NextAlarmHeroCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -361,22 +371,35 @@ fun NextAlarmHeroCard(
                             text = if (nextAlarm != null) "${nextAlarm.dayLabel} · ${nextAlarm.countdownText}" else "All clear",
                             color = p.peach,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (streakDays > 0) {
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(p.butter.copy(alpha = 0.18f))
                                 .border(1.dp, p.butter.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WbSunny,
+                                contentDescription = "Streak",
+                                tint = p.butter,
+                                modifier = Modifier.size(13.dp)
+                            )
                             Text(
-                                text = "☀ $streakDays",
+                                text = "$streakDays",
                                 color = p.butter,
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

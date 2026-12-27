@@ -49,11 +49,11 @@
 > **Official releases are published exclusively on GitHub Releases** (Android 8.0+, `arm64-v8a` / `armeabi-v7a` / `x86_64`).
 
 1. Open the [**Releases page**](https://github.com/iVo1d1ing/Mornelo/releases/latest) on your Android phone.
-2. Download **`Mornelo-v0.7.2-alpha-release.apk`** (`14.53 MB`).
+2. Download **`Mornelo-v0.7.3-alpha-release.apk`** (`14.53 MB`).
 3. Open the file and allow installation from your browser/files app if prompted.
 4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the wake-up screen!
 
-*(Or install via USB debugging: `adb install -r Mornelo-v0.7.2-alpha-release.apk`)*
+*(Or install via USB debugging: `adb install -r Mornelo-v0.7.3-alpha-release.apk`)*
 
 *(Tip: you can also track `https://github.com/iVo1d1ing/Mornelo` in **Obtainium**, or use Mornelo's built-in **Settings → App Updates** auto-checker!)*
 
@@ -79,16 +79,16 @@
 
 ## Verify Your Download
 
-- **Latest APK (`Mornelo-v0.7.2-alpha-release.apk`) SHA-256:**
+- **Latest APK (`Mornelo-v0.7.3-alpha-release.apk`) SHA-256:**
   ```text
-  0444892d4b1f51628981acc92c10a061405b81b1771981f3afc4501848693142
+  74fe47404cf01c08de52fbd4598f086d31db0531b86a2a6f15faacbcd22cc630
   ```
 - **Release signing certificate SHA-256:**
   ```text
   6C:D7:C7:B9:25:97:6F:2A:11:0C:BD:90:78:89:A1:B0:7B:47:AC:7E:13:AE:38:77:92:DF:14:B5:6E:FA:4C:76
   ```
-- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.7.2-alpha-release.apk -Algorithm SHA256`
-- Check on Linux / macOS: `sha256sum Mornelo-v0.7.2-alpha-release.apk`
+- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.7.3-alpha-release.apk -Algorithm SHA256`
+- Check on Linux / macOS: `sha256sum Mornelo-v0.7.3-alpha-release.apk`
 
 ---
 

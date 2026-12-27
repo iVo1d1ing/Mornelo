@@ -256,7 +256,7 @@ fun HomeScreen(
                         alarm = nextAlarmObj,
                         use24Hour = state.settings.use24Hour,
                         streakDays = state.streak.currentStreak,
-                        onClick = { onEditAlarm(nextAlarmObj) }
+                        onClick = null
                     )
                 }
             }
