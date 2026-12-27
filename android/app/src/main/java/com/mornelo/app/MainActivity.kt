@@ -272,6 +272,10 @@ class MainActivity : ComponentActivity() {
                                 editingAlarm = null
                             },
                             onPreviewSound = { preset -> soundPlayer.playPreview(preset) },
+                            onAutoSave = { updated ->
+                                state = MorneloStorage.upsertAlarm(this@MainActivity, state, updated)
+                                nowMs = System.currentTimeMillis()
+                            },
                             onSave = { updated ->
                                 soundPlayer.stop()
                                 state = MorneloStorage.upsertAlarm(this@MainActivity, state, updated)

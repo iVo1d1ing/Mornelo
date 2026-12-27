@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import com.mornelo.app.ui.components.MorneloPillToggle
 import com.mornelo.app.ui.components.RollingTimeText
 import com.mornelo.app.ui.components.iosPressScale
 import com.mornelo.app.ui.theme.LocalMorneloPalette
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -70,27 +72,68 @@ fun AlarmEditorSheet(
     initialUse24Hour: Boolean,
     onDismiss: () -> Unit,
     onPreviewSound: (SoundPreset) -> Unit,
+    onAutoSave: (Alarm) -> Unit = {},
     onSave: (Alarm) -> Unit,
     onDelete: ((Long) -> Unit)?
 ) {
     val p = LocalMorneloPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isEditingExisting = initial.id != 0L
 
-    var hour24 by remember { mutableIntStateOf(initial.hour) }
-    var minute by remember { mutableIntStateOf(initial.minute) }
-    var use24Hour by remember { mutableStateOf(initialUse24Hour) }
-    var label by remember { mutableStateOf(initial.label) }
-    var repeatDays by remember { mutableIntStateOf(initial.repeatDays) }
-    var sound by remember { mutableStateOf(initial.sound) }
-    var fadeIn by remember { mutableIntStateOf(initial.fadeInSeconds) }
-    var snoozeMinutes by remember { mutableIntStateOf(initial.snoozeMinutes) }
-    var vibrate by remember { mutableStateOf(initial.vibrate) }
-    var mission by remember { mutableStateOf(initial.mission) }
+    var hour24 by remember(initial.id) { mutableIntStateOf(initial.hour) }
+    var minute by remember(initial.id) { mutableIntStateOf(initial.minute) }
+    var use24Hour by remember(initial.id) { mutableStateOf(initialUse24Hour) }
+    var label by remember(initial.id) { mutableStateOf(initial.label) }
+    var repeatDays by remember(initial.id) { mutableIntStateOf(initial.repeatDays) }
+    var sound by remember(initial.id) { mutableStateOf(initial.sound) }
+    var fadeIn by remember(initial.id) { mutableIntStateOf(initial.fadeInSeconds) }
+    var snoozeMinutes by remember(initial.id) { mutableIntStateOf(initial.snoozeMinutes) }
+    var vibrate by remember(initial.id) { mutableStateOf(initial.vibrate) }
+    var mission by remember(initial.id) { mutableStateOf(initial.mission) }
+    var lastSaved by remember(initial.id) { mutableStateOf(initial) }
+    var showSavedBadge by remember(initial.id) { mutableStateOf(false) }
 
     val (hour12, isPm) = to12Hour(hour24)
 
+    fun buildUpdated(forceEnable: Boolean): Alarm = initial.copy(
+        label = label.trim(),
+        hour = hour24,
+        minute = minute,
+        enabled = if (forceEnable) true else initial.enabled,
+        repeatDays = repeatDays,
+        sound = sound,
+        fadeInSeconds = fadeIn,
+        snoozeMinutes = snoozeMinutes,
+        vibrate = vibrate,
+        mission = mission
+    )
+
+    fun flushAndDismiss() {
+        if (isEditingExisting) {
+            val snapshot = buildUpdated(forceEnable = false)
+            if (snapshot != lastSaved) {
+                onAutoSave(snapshot)
+                lastSaved = snapshot
+            }
+        }
+        onDismiss()
+    }
+
+    // Auto-save live whenever editing a pre-made alarm so changes are never lost.
+    if (isEditingExisting) {
+        val currentSnapshot = buildUpdated(forceEnable = false)
+        LaunchedEffect(currentSnapshot) {
+            if (currentSnapshot != lastSaved) {
+                delay(250L)
+                onAutoSave(currentSnapshot)
+                lastSaved = currentSnapshot
+                showSavedBadge = true
+            }
+        }
+    }
+
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = ::flushAndDismiss,
         sheetState = sheetState,
         containerColor = p.backgroundElevated,
         shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
@@ -108,11 +151,30 @@ fun AlarmEditorSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (initial.id == 0L) "New Alarm" else "Edit Alarm",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = p.textPrimary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (isEditingExisting) "Edit Alarm" else "New Alarm",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = p.textPrimary
+                    )
+                    if (isEditingExisting && showSavedBadge) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(p.mint.copy(alpha = 0.16f))
+                                .border(1.dp, p.mint.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "Saved",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.mint,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SelectPill(
                         text = if (use24Hour) "24h" else "AM/PM",
@@ -361,29 +423,22 @@ fun AlarmEditorSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f).height(52.dp)
-                ) {
-                    Text("Cancel", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
+                if (!isEditingExisting) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).height(52.dp)
+                    ) {
+                        Text("Cancel", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 val saveInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = {
-                        onSave(
-                            initial.copy(
-                                label = label.trim(),
-                                hour = hour24,
-                                minute = minute,
-                                enabled = true,
-                                repeatDays = repeatDays,
-                                sound = sound,
-                                fadeInSeconds = fadeIn,
-                                snoozeMinutes = snoozeMinutes,
-                                vibrate = vibrate,
-                                mission = mission
-                            )
-                        )
+                        if (isEditingExisting) {
+                            flushAndDismiss()
+                        } else {
+                            onSave(buildUpdated(forceEnable = true))
+                        }
                     },
                     interactionSource = saveInteraction,
                     modifier = Modifier.weight(2f).height(52.dp).iosPressScale(saveInteraction, 0.96f),
@@ -393,7 +448,11 @@ fun AlarmEditorSheet(
                         contentColor = p.onPeach
                     )
                 ) {
-                    Text("Save alarm", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(
+                        text = if (isEditingExisting) "Done" else "Save alarm",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
                 }
             }
         }

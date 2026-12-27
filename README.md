@@ -49,11 +49,11 @@
 > **Official releases are published exclusively on GitHub Releases** (Android 8.0+, `arm64-v8a` / `armeabi-v7a` / `x86_64`).
 
 1. Open the [**Releases page**](https://github.com/iVo1d1ing/Mornelo/releases/latest) on your Android phone.
-2. Download **`Mornelo-v0.7.0-alpha-release.apk`** (`14.53 MB`).
+2. Download **`Mornelo-v0.7.1-alpha-release.apk`** (`14.53 MB`).
 3. Open the file and allow installation from your browser/files app if prompted.
 4. Launch **Mornelo**, grant Notification permission, and tap **Settings → Test alarm now** to preview the wake-up screen!
 
-*(Or install via USB debugging: `adb install -r Mornelo-v0.7.0-alpha-release.apk`)*
+*(Or install via USB debugging: `adb install -r Mornelo-v0.7.1-alpha-release.apk`)*
 
 *(Tip: you can also track `https://github.com/iVo1d1ing/Mornelo` in **Obtainium**, or use Mornelo's built-in **Settings → App Updates** auto-checker!)*
 
@@ -67,7 +67,7 @@
 |---|---|---|
 | **Glass UI** | 4 themes + 3 clean backgrounds | *Liquid Glass*, *Sunset Glass*, *Aurora Mint*, *Frost Light* paired with *Minimal*, *Starlight*, or *Solid* backgrounds |
 | **Fluid Motion** | iOS-style glass dock & springs | Tap-and-hold sliding glass bottom nav bar with haptic ticks, press-scale squish, staggered entrance, rolling digits & AM/PM slider |
-| **Quick Actions** | Hold to edit or delete | Long-press any alarm card for haptic feedback + a frosted-glass action sheet |
+| **Quick Actions** | Hold to edit or delete & auto-save | Long-press any alarm card for haptic feedback + frosted-glass action sheet; edits to existing alarms save automatically |
 | **In-App Updates** | Auto-check & direct install | Checks GitHub Releases on launch with **Update now** / **Leave it** prompt and live download progress |
 | **Rust Engine** | `mornelo-core` | Exact scheduling, repeat bitmasks, DST/offset countdowns, mission engine, streak tracking, and update checker |
 | **Reliable Alarms** | `AlarmManager.setAlarmClock()` | Rings over the lock screen via foreground service and automatically reschedules after reboot |
@@ -79,16 +79,16 @@
 
 ## Verify Your Download
 
-- **Latest APK (`Mornelo-v0.7.0-alpha-release.apk`) SHA-256:**
+- **Latest APK (`Mornelo-v0.7.1-alpha-release.apk`) SHA-256:**
   ```text
-  d5ea06ae7624653b4614f182041e6afb75a665724303ecf6796b41edeb5b51f7
+  31136dcf28c029c0f1650d045bec2b60752a6c612a29b8f9c950f0a4a4d7444a
   ```
 - **Release signing certificate SHA-256:**
   ```text
   6C:D7:C7:B9:25:97:6F:2A:11:0C:BD:90:78:89:A1:B0:7B:47:AC:7E:13:AE:38:77:92:DF:14:B5:6E:FA:4C:76
   ```
-- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.7.0-alpha-release.apk -Algorithm SHA256`
-- Check on Linux / macOS: `sha256sum Mornelo-v0.7.0-alpha-release.apk`
+- Check on Windows PowerShell: `Get-FileHash .\Mornelo-v0.7.1-alpha-release.apk -Algorithm SHA256`
+- Check on Linux / macOS: `sha256sum Mornelo-v0.7.1-alpha-release.apk`
 
 ---
 
